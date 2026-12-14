@@ -32,14 +32,23 @@
       background: #cbd5e1;
       border-radius: 9999px;
     }
-  @media print {
+ @media print {
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
       body * {
+        visibility: hidden !important;
+      }
+      #modal-root, #modal-root * {
+        display: none !important;
         visibility: hidden !important;
       }
       #print-area, #print-area * {
         visibility: visible !important;
       }
       #print-area {
+        display: block !important;
         position: static !important;
         width: 100% !important;
         background: #ffffff !important;
@@ -48,9 +57,14 @@
         box-shadow: none !important;
       }
       .memo-print-page {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
         page-break-after: always !important;
         break-after: page !important;
-        min-height: 95vh !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 18px !important;
         box-sizing: border-box !important;
       }
       .memo-print-page:last-child {
@@ -58,8 +72,8 @@
         break-after: auto !important;
       }
       .memo-watermark-img {
-        opacity: 0.24 !important;
-        filter: grayscale(35%) contrast(1.05) !important;
+        opacity: 0.22 !important;
+        filter: grayscale(30%) contrast(1.05) !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -1481,42 +1495,42 @@
         openInvoicePrintModal(sr, saleRecord);
       }
 
-    function buildSingleMemoCopyHtml(sr, sale, copyLabel) {
+function buildSingleMemoCopyHtml(sr, sale, copyLabel) {
         const logoSrc = getShowroomLogo(sr);
         const logoFallback = getShowroomFallbackLogo(sr);
         const isCustomer = copyLabel === 'CUSTOMER COPY';
 
         return `
-          <div class="memo-print-page relative bg-white p-6 rounded-xl border-2 border-slate-800 text-slate-900 overflow-hidden flex flex-col justify-between">
+          <div class="memo-print-page relative bg-white p-5 rounded-xl border-2 border-slate-800 text-slate-900 overflow-hidden">
             <!-- স্পষ্ট জলছাপ (Clear Watermark Logo) -->
             <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0">
               <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Watermark"
-                class="memo-watermark-img w-72 h-72 object-contain opacity-20 grayscale" />
+                class="memo-watermark-img w-64 h-64 object-contain opacity-20 grayscale" />
             </div>
 
-            <div class="relative z-10 space-y-4">
+            <div class="relative z-10 space-y-3.5">
               <!-- Top Copy Label & Header -->
-              <div class="flex items-center justify-between border-b-2 border-slate-900 pb-3 gap-3">
+              <div class="flex items-center justify-between border-b-2 border-slate-900 pb-2.5 gap-3">
                 <div class="flex items-center gap-3">
                   <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Logo"
-                    class="w-14 h-14 rounded-full object-cover border border-slate-400 bg-white shrink-0" />
+                    class="w-12 h-12 rounded-full object-cover border border-slate-400 bg-white shrink-0" />
                   <div>
-                    <h2 class="text-xl font-bold leading-tight">${escapeHtml(sr.name)}</h2>
-                    <p class="text-xs text-slate-600">${escapeHtml(sr.address)} | মোবাইল: ${escapeHtml(sr.phone)}</p>
+                    <h2 class="text-lg font-bold leading-tight">${escapeHtml(sr.name)}</h2>
+                    <p class="text-[11px] text-slate-600">${escapeHtml(sr.address)} | মোবাইল: ${escapeHtml(sr.phone)}</p>
                   </div>
                 </div>
 
                 <div class="text-right shrink-0">
-                  <span class="inline-block px-3.5 py-1 rounded-md text-xs font-extrabold tracking-wider border ${
+                  <span class="inline-block px-3 py-0.5 rounded-md text-[11px] font-extrabold tracking-wider border ${
                     isCustomer ? 'bg-slate-900 text-white border-slate-900' : 'bg-amber-100 text-slate-950 border-slate-800'
                   }">${escapeHtml(copyLabel)}</span>
-                  <div class="text-xs font-mono font-bold mt-1">মেমো নং: ${escapeHtml(sale.id)}</div>
-                  <div class="text-xs font-semibold text-slate-700">তারিখ: ${escapeHtml(sale.date)} | সময়: ${escapeHtml(sale.time)}</div>
+                  <div class="text-[11px] font-mono font-bold mt-1">মেমো নং: ${escapeHtml(sale.id)}</div>
+                  <div class="text-[11px] font-semibold text-slate-700">তারিখ: ${escapeHtml(sale.date)} | সময়: ${escapeHtml(sale.time)}</div>
                 </div>
               </div>
 
               <!-- Customer Info -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50/85 px-3.5 py-2 rounded-lg border border-slate-300">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-slate-50/85 px-3 py-1.5 rounded-lg border border-slate-300">
                 <div><span class="font-bold">কাস্টমার:</span> ${escapeHtml(sale.customerName)}</div>
                 <div><span class="font-bold">মোবাইল:</span> ${escapeHtml(sale.customerPhone)}</div>
                 <div><span class="font-bold">ঠিকানা:</span> ${escapeHtml(sale.customerAddress || '---')}</div>
@@ -1557,7 +1571,7 @@
 
               <!-- Payment & Totals -->
               <div class="flex flex-col sm:flex-row justify-between gap-4 text-xs">
-                <div class="space-y-1 bg-slate-50/85 px-3.5 py-2 rounded-lg border border-slate-300 sm:w-1/2">
+                <div class="space-y-1 bg-slate-50/85 px-3 py-1.5 rounded-lg border border-slate-300 sm:w-1/2">
                   <div><span class="font-bold">পেমেন্ট মাধ্যম:</span> ${escapeHtml(sale.paymentMethod)}</div>
                   ${sale.mobileWalletNumber ? `<div><span class="font-bold">প্রেরক নম্বর:</span> ${escapeHtml(sale.mobileWalletNumber)}</div>` : ''}
                   ${sale.mobileTrxId ? `<div><span class="font-bold">TrxID:</span> ${escapeHtml(sale.mobileTrxId)}</div>` : ''}
@@ -1569,12 +1583,12 @@
                   <div>নগদ জমা: <span class="font-bold text-emerald-700">${formatTk(sale.paidAmount)}</span> | বকেয়া: <span class="font-bold text-red-600">${formatTk(sale.dueAmount)}</span></div>
                 </div>
               </div>
-            </div>
 
-            <!-- Signatures -->
-            <div class="relative z-10 grid grid-cols-2 gap-14 mt-14 pt-3 text-xs text-center">
-              <div class="border-t border-slate-500 pt-1 font-bold">কাস্টমারের স্বাক্ষর</div>
-              <div class="border-t border-slate-500 pt-1 font-bold">বিক্রেতার স্বাক্ষর (${escapeHtml(sr.name)})</div>
+              <!-- Signatures -->
+              <div class="grid grid-cols-2 gap-12 mt-10 pt-2 text-xs text-center">
+                <div class="border-t border-slate-500 pt-1 font-bold">কাস্টমারের স্বাক্ষর</div>
+                <div class="border-t border-slate-500 pt-1 font-bold">বিক্রেতার স্বাক্ষর (${escapeHtml(sr.name)})</div>
+              </div>
             </div>
           </div>
         `;
@@ -1583,7 +1597,7 @@
       function openInvoicePrintModal(sr, sale) {
         const printArea = document.getElementById('print-area');
         const dualInvoiceHtml = `
-          <div class="max-w-3xl mx-auto space-y-6">
+          <div class="w-full">
             ${buildSingleMemoCopyHtml(sr, sale, 'CUSTOMER COPY')}
             ${buildSingleMemoCopyHtml(sr, sale, 'OFFICE COPY')}
           </div>
@@ -1603,7 +1617,10 @@
                 </h3>
                 <button id="close-print-modal" class="text-slate-500 hover:text-slate-900 font-bold text-lg cursor-pointer">✕</button>
               </div>
-              ${dualInvoiceHtml}
+              <div class="space-y-5">
+                ${buildSingleMemoCopyHtml(sr, sale, 'CUSTOMER COPY')}
+                ${buildSingleMemoCopyHtml(sr, sale, 'OFFICE COPY')}
+              </div>
               <div class="flex justify-end gap-3 pt-2">
                 <button id="do-print-btn" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm flex items-center gap-2 cursor-pointer">
                   <i data-lucide="printer" class="w-4 h-4"></i>
