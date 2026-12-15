@@ -42,7 +42,7 @@
       animation: duePulseSignal 1.3s infinite;
     }
 
-    /* Clean 2-Page A4 Portrait Print Styling with Zero Blank Leading Page */
+    /* Full-Page A4 Portrait Print Styling (Page 1 = Customer Copy, Page 2 = Office Copy) */
     @media print {
       @page {
         size: A4 portrait;
@@ -54,6 +54,8 @@
         background: #ffffff !important;
         height: auto !important;
         overflow: visible !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
       #app, #modal-root, .no-print {
         display: none !important;
@@ -67,12 +69,15 @@
         background: #ffffff !important;
       }
       .memo-print-page {
-        display: block !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
         width: 100% !important;
+        min-height: 276mm !important;
         margin: 0 !important;
-        padding: 12px 14px !important;
+        padding: 18px 22px !important;
         border: 2px solid #0f172a !important;
-        border-radius: 8px !important;
+        border-radius: 10px !important;
         box-sizing: border-box !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
@@ -85,7 +90,6 @@
       }
       .memo-watermark-img {
         opacity: 0.22 !important;
-        filter: grayscale(15%) contrast(1.08) !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
@@ -99,27 +103,97 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'BACCHU_GROUP_POS_ERP_V6';
+      const STORAGE_KEY = 'BACCHU_GROUP_POS_ERP_V8';
 
-      // SVG Fallbacks if local PNG logos are unavailable
-      const FALLBACK_LOGOS = {
-        'BM-01': "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><circle cx='60' cy='60' r='56' fill='%23111827' stroke='%23eab308' stroke-width='6'/><text x='60' y='68' text-anchor='middle' font-size='34' font-weight='bold' fill='%23ef4444' font-family='sans-serif'>BM</text><text x='60' y='92' text-anchor='middle' font-size='10' fill='%23facc15' font-family='sans-serif'>BACCHU MOTORS</text></svg>",
-        'AN-02': "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><circle cx='60' cy='60' r='56' fill='%23ffffff' stroke='%2365a30d' stroke-width='8'/><text x='60' y='68' text-anchor='middle' font-size='34' font-weight='bold' fill='%2315803d' font-family='sans-serif'>AM</text><text x='60' y='92' text-anchor='middle' font-size='10' fill='%23166534' font-family='sans-serif'>AN-NUR MOTORS</text></svg>",
-        'SW-03': "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><circle cx='60' cy='60' r='56' fill='%231d4ed8' stroke='%23f59e0b' stroke-width='6'/><text x='60' y='68' text-anchor='middle' font-size='34' font-weight='bold' fill='%23ffffff' font-family='sans-serif'>SW</text><text x='60' y='92' text-anchor='middle' font-size='10' fill='%23fde047' font-family='sans-serif'>SKY WINGS</text></svg>"
+      // Crisp Custom Emblem SVG Data URIs (Guaranteed instant display + seamless upgrade if PNG exists)
+      const EMBLEM_SVGS = {
+        'BM-01': "data:image/svg+xml;utf8," + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+            <defs>
+              <radialGradient id="bmBg" cx="50%" cy="40%" r="60%">
+                <stop offset="0%" stop-color="#334155"/>
+                <stop offset="100%" stop-color="#090d16"/>
+              </radialGradient>
+              <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fde047"/>
+                <stop offset="50%" stop-color="#eab308"/>
+                <stop offset="100%" stop-color="#ca8a04"/>
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="100" r="94" fill="url(#bmBg)" stroke="url(#goldGrad)" stroke-width="8"/>
+            <circle cx="100" cy="100" r="82" fill="none" stroke="#ef4444" stroke-width="2" stroke-dasharray="6 4"/>
+            <path d="M62 56 L76 34 L100 50 L124 34 L138 56 Z" fill="url(#goldGrad)"/>
+            <text x="100" y="114" text-anchor="middle" font-size="56" font-weight="900" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" font-family="Arial, sans-serif">BM</text>
+            <text x="100" y="144" text-anchor="middle" font-size="14" font-weight="800" fill="#fde047" letter-spacing="1.5" font-family="Arial, sans-serif">BACCHU MOTORS</text>
+            <text x="100" y="162" text-anchor="middle" font-size="10" font-weight="700" fill="#cbd5e1" font-family="Arial, sans-serif">TVS AUTHORIZED DEALER</text>
+          </svg>`
+        ),
+        'AN-02': "data:image/svg+xml;utf8," + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="94" fill="#ffffff" stroke="#15803d" stroke-width="9"/>
+            <circle cx="100" cy="100" r="82" fill="#f0fdf4" stroke="#65a30d" stroke-width="2.5"/>
+            <text x="100" y="108" text-anchor="middle" font-size="52" font-weight="900" fill="#15803d" font-family="Arial, sans-serif">AM</text>
+            <text x="100" y="138" text-anchor="middle" font-size="13" font-weight="800" fill="#166534" letter-spacing="1" font-family="Arial, sans-serif">AN-NUR MOTORS</text>
+            <text x="100" y="156" text-anchor="middle" font-size="10" font-weight="700" fill="#4d7c0f" font-family="Arial, sans-serif">SHARIATPUR • TVS</text>
+          </svg>`
+        ),
+        'SW-03': "data:image/svg+xml;utf8," + encodeURIComponent(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+            <defs>
+              <linearGradient id="swBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#1e3a8a"/>
+                <stop offset="100%" stop-color="#0f172a"/>
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="100" r="94" fill="url(#swBg)" stroke="#38bdf8" stroke-width="8"/>
+            <path d="M55 62 L100 38 L145 62 L120 68 L100 56 L80 68 Z" fill="#facc15"/>
+            <text x="100" y="114" text-anchor="middle" font-size="52" font-weight="900" fill="#ffffff" stroke="#38bdf8" stroke-width="1" font-family="Arial, sans-serif">SW</text>
+            <text x="100" y="142" text-anchor="middle" font-size="14" font-weight="800" fill="#38bdf8" letter-spacing="1.5" font-family="Arial, sans-serif">SKY WINGS</text>
+            <text x="100" y="160" text-anchor="middle" font-size="11" font-weight="800" fill="#ef4444" font-family="Arial, sans-serif">SUZUKI SHOWROOM</text>
+          </svg>`
+        )
       };
 
+      const resolvedLogoCache = {
+        'BM-01': EMBLEM_SVGS['BM-01'],
+        'AN-02': EMBLEM_SVGS['AN-02'],
+        'SW-03': EMBLEM_SVGS['SW-03']
+      };
+
+      function preloadCustomPngLogos() {
+        const candidates = [
+          { id: 'BM-01', files: ['bm.png.png', 'bm.png'] },
+          { id: 'AN-02', files: ['nur.png', 'nur.png.png'] },
+          { id: 'SW-03', files: ['sky.png', 'sky.png.png'] }
+        ];
+        candidates.forEach(entry => {
+          const tryNext = (idx) => {
+            if (idx >= entry.files.length) return;
+            const img = new Image();
+            img.onload = () => {
+              if (img.naturalWidth > 0) {
+                resolvedLogoCache[entry.id] = entry.files[idx];
+                document.querySelectorAll(`img[data-sr-logo="${entry.id}"]`).forEach(el => {
+                  el.src = entry.files[idx];
+                });
+              }
+            };
+            img.onerror = () => tryNext(idx + 1);
+            img.src = entry.files[idx];
+          };
+          tryNext(0);
+        });
+      }
+      preloadCustomPngLogos();
+
       function getShowroomLogo(sr) {
-        if (!sr) return '';
-        if (sr.id === 'BM-01') return 'bm.png.png';
-        if (sr.id === 'AN-02') return 'nur.png';
-        if (sr.id === 'SW-03') return 'sky.png';
-        if (sr.logoFile) return sr.logoFile;
-        return FALLBACK_LOGOS['BM-01'];
+        if (!sr) return EMBLEM_SVGS['BM-01'];
+        return resolvedLogoCache[sr.id] || EMBLEM_SVGS[sr.id] || EMBLEM_SVGS['BM-01'];
       }
 
       function getShowroomFallbackLogo(sr) {
-        if (!sr) return FALLBACK_LOGOS['BM-01'];
-        return FALLBACK_LOGOS[sr.id] || FALLBACK_LOGOS['BM-01'];
+        if (!sr) return EMBLEM_SVGS['BM-01'];
+        return EMBLEM_SVGS[sr.id] || EMBLEM_SVGS['BM-01'];
       }
 
       function getAuthorizedSignName(sr) {
@@ -189,7 +263,7 @@
           { code: 'TVS-STR-125', name: 'TVS Stryker 125cc', category: 'Bike', cc: '125cc', costPrice: 126000, sellPrice: 135900 },
           { code: 'TVS-RDR-125', name: 'TVS Raider 125cc', category: 'Bike', cc: '125cc', costPrice: 145000, sellPrice: 156900 },
           { code: 'TVS-RTR-160', name: 'TVS Apache RTR 160 4V (DD)', category: 'Bike', cc: '160cc', costPrice: 185000, sellPrice: 197900 },
-          // Suzuki Models
+          // All 11 Bangladesh Suzuki Models
           { code: 'SUZ-HAY-110', name: 'Suzuki Hayate EP 110', category: 'Bike', cc: '110cc', costPrice: 110000, sellPrice: 119950 },
           { code: 'SUZ-LET-110', name: "Suzuki Let's 110 Scooter", category: 'Bike', cc: '110cc', costPrice: 132000, sellPrice: 142950 },
           { code: 'SUZ-ACC-125', name: 'Suzuki Access 125 Fi', category: 'Bike', cc: '125cc', costPrice: 162000, sellPrice: 174950 },
@@ -312,7 +386,8 @@
         loggedIn: false,
         role: null,
         showroomId: null,
-        activeTab: 'pos'
+        activeTab: 'pos',
+        expandedTiIds: {}
       };
 
       let posState = {
@@ -622,7 +697,7 @@
                 </form>
 
                 <div class="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span>বাচ্চু গ্রুপ ERP v6.0</span>
+                  <span>বাচ্চু গ্রুপ ERP v7.0</span>
                   <button type="button" id="reset-demo-btn" class="text-slate-600 hover:text-red-600 underline cursor-pointer">ডেমো ডেটা রিসেট</button>
                 </div>
               </div>
@@ -644,7 +719,7 @@
           const errBox = document.getElementById('login-error');
 
           if (idVal === db.admin.id.toUpperCase() && passVal === db.admin.password) {
-            session = { loggedIn: true, role: 'admin', showroomId: null, activeTab: 'admin_dashboard' };
+            session = { loggedIn: true, role: 'admin', showroomId: null, activeTab: 'admin_dashboard', expandedTiIds: {} };
             renderMainLayout();
             return;
           }
@@ -653,7 +728,7 @@
           if (sr && passVal === sr.password) {
             ensureShowroomInventory(sr.id);
             resetPosDraft(sr.id);
-            session = { loggedIn: true, role: 'showroom', showroomId: sr.id, activeTab: 'pos' };
+            session = { loggedIn: true, role: 'showroom', showroomId: sr.id, activeTab: 'pos', expandedTiIds: {} };
             renderMainLayout();
             return;
           }
@@ -722,7 +797,7 @@
                 <div class="p-5 border-b border-slate-800">
                   <div class="flex items-center gap-3">
                     ${!isAdmin ? `
-                      <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Logo"
+                      <img data-sr-logo="${escapeHtml(sr.id)}" src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt=""
                         class="w-12 h-12 rounded-full object-cover border-2 border-amber-400 bg-white shrink-0 shadow-md" />
                     ` : `
                       <div class="w-11 h-11 rounded-2xl bg-red-600 flex items-center justify-center shadow-lg shadow-red-600/30 shrink-0">
@@ -776,8 +851,8 @@
               <header class="bg-white border-b border-slate-200 px-5 py-4 flex flex-wrap items-center justify-between gap-3 no-print">
                 <div class="flex items-center gap-3">
                   ${!isAdmin ? `
-                    <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Showroom Logo"
-                      class="w-10 h-10 rounded-full object-cover border border-slate-300 bg-white shrink-0" />
+                    <img data-sr-logo="${escapeHtml(sr.id)}" src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt=""
+                      class="w-11 h-11 rounded-full object-cover border border-slate-300 bg-white shrink-0" />
                   ` : ''}
                   <div>
                     <div class="flex items-center gap-2.5">
@@ -832,7 +907,7 @@
         });
 
         document.getElementById('logout-btn').onclick = () => {
-          session = { loggedIn: false, role: null, showroomId: null, activeTab: 'pos' };
+          session = { loggedIn: false, role: null, showroomId: null, activeTab: 'pos', expandedTiIds: {} };
           renderLogin();
         };
 
@@ -1737,141 +1812,142 @@
         const hasDue = Number(sale.dueAmount || 0) > 0;
 
         return `
-          <div class="memo-print-page relative bg-white p-4 rounded-lg border-2 border-slate-900 text-slate-900 overflow-hidden text-[10px] leading-snug">
-            <!-- Clear Centered Watermark Logo -->
+          <div class="memo-print-page relative bg-white p-6 rounded-xl border-2 border-slate-900 text-slate-900 overflow-hidden text-[13px] leading-relaxed flex flex-col justify-between min-h-[276mm]">
+            <!-- Large Clear Centered Watermark Logo -->
             <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0">
-              <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Watermark"
-                class="memo-watermark-img w-72 h-72 object-contain opacity-20 grayscale" />
+              <img data-sr-logo="${escapeHtml(sr.id)}" src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt=""
+                class="memo-watermark-img w-[380px] h-[380px] object-contain opacity-20" />
             </div>
 
-            <div class="relative z-10 space-y-2">
+            <!-- Top & Middle Content -->
+            <div class="relative z-10 space-y-4">
               <!-- Top Header -->
-              <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2 gap-2">
-                <div class="flex items-center gap-2.5">
-                  <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Logo"
-                    class="w-12 h-12 rounded-full object-cover border border-slate-500 bg-white shrink-0" />
+              <div class="flex items-start justify-between border-b-2 border-slate-900 pb-3.5 gap-3">
+                <div class="flex items-center gap-3.5">
+                  <img data-sr-logo="${escapeHtml(sr.id)}" src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt=""
+                    class="w-16 h-16 rounded-full object-cover border-2 border-slate-700 bg-white shrink-0 shadow-xs" />
                   <div>
-                    <h2 class="text-base font-bold leading-tight">${escapeHtml(sr.name)}</h2>
-                    <p class="text-[9.5px] text-slate-700">${escapeHtml(sr.address)}</p>
-                    <p class="text-[9px] font-bold text-slate-900 mt-0.5">যোগাযোগঃ হেল্পলাইনঃ 01321225201, পার্টসঃ 01321225216, সার্ভিসঃ 01321225218 ,ডেসপাসঃ 01321225211</p>
+                    <h2 class="text-xl font-bold leading-tight text-slate-950">${escapeHtml(sr.name)}</h2>
+                    <p class="text-xs font-medium text-slate-700 mt-0.5">${escapeHtml(sr.address)}</p>
+                    <p class="text-[11.5px] font-bold text-slate-900 mt-1">যোগাযোগঃ হেল্পলাইনঃ 01321225201, পার্টসঃ 01321225216, সার্ভিসঃ 01321225218 ,ডেসপাসঃ 01321225211</p>
                   </div>
                 </div>
 
-                <div class="text-right shrink-0">
-                  <span class="inline-block px-3 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider border ${
-                    isCustomer ? 'bg-slate-900 text-white border-slate-900' : 'bg-amber-100 text-slate-950 border-slate-800'
+                <div class="text-right shrink-0 space-y-1">
+                  <span class="inline-block px-3.5 py-1 rounded-md text-xs font-extrabold tracking-wider border-2 ${
+                    isCustomer ? 'bg-slate-900 text-white border-slate-900' : 'bg-amber-100 text-slate-950 border-slate-900'
                   }">${escapeHtml(copyLabel)}</span>
-                  <div class="text-[10px] font-mono font-bold mt-0.5">সিরিয়াল মেমো নং: ${escapeHtml(sale.serialNo || sale.id)} (${escapeHtml(sale.id)})</div>
-                  <div class="text-[9.5px] font-semibold text-slate-700">তারিখ: ${escapeHtml(sale.date)} | সময়: ${escapeHtml(sale.time)}</div>
+                  <div class="text-xs font-mono font-bold text-slate-900">সিরিয়াল মেমো নং: ${escapeHtml(sale.serialNo || sale.id)} (${escapeHtml(sale.id)})</div>
+                  <div class="text-xs font-semibold text-slate-700">তারিখ: ${escapeHtml(sale.date)} | সময়: ${escapeHtml(sale.time)}</div>
                 </div>
               </div>
 
               <!-- Customer Full Info -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 bg-slate-50/90 px-2.5 py-1.5 rounded border border-slate-300">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50/85 px-4 py-3 rounded-lg border border-slate-400 text-[13px]">
                 <div><span class="font-bold">ক্রেতার নাম:</span> ${escapeHtml(sale.customerName)}</div>
                 <div><span class="font-bold">পিতা-মাতার নাম:</span> ${escapeHtml(sale.customerFatherMother || '---')}</div>
-                <div><span class="font-bold">মোবাইল:</span> ${escapeHtml(sale.customerPhone)}</div>
+                <div><span class="font-bold">মোবাইল:</span> <span class="font-mono font-bold">${escapeHtml(sale.customerPhone)}</span></div>
                 <div><span class="font-bold">NID নং:</span> <span class="font-mono">${escapeHtml(sale.customerNid || '---')}</span></div>
-                <div class="sm:col-span-2"><span class="font-bold">ঠিকানা (গ্রাম/ডাকঘর/থানা/জেলা):</span> ${escapeHtml(custFullAddr)}</div>
+                <div class="sm:col-span-2 pt-0.5"><span class="font-bold">ঠিকানা (গ্রাম/ডাকঘর/থানা/জেলা):</span> ${escapeHtml(custFullAddr)}</div>
               </div>
 
               <!-- Guarantors Info -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-amber-50/70 px-2.5 py-1.5 rounded border border-amber-300 text-[9.5px]">
-                <div>
-                  <div class="font-bold text-slate-900">১ম জামিনদার: ${escapeHtml(g1.name || '---')} (${escapeHtml(g1.phone || '---')})</div>
-                  <div>পিতা-মাতা: ${escapeHtml(g1.fatherMother || '---')} | NID: <span class="font-mono">${escapeHtml(g1.nid || '---')}</span></div>
-                  <div>ঠিকানা: ${escapeHtml(formatFullAddress(g1))}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-amber-50/75 px-4 py-3 rounded-lg border border-amber-400 text-xs leading-relaxed">
+                <div class="space-y-0.5">
+                  <div class="font-bold text-slate-950 text-[13px]">১ম জামিনদার: ${escapeHtml(g1.name || '---')} (${escapeHtml(g1.phone || '---')})</div>
+                  <div><span class="font-semibold">পিতা-মাতা:</span> ${escapeHtml(g1.fatherMother || '---')} | <span class="font-semibold">NID:</span> <span class="font-mono">${escapeHtml(g1.nid || '---')}</span></div>
+                  <div><span class="font-semibold">ঠিকানা:</span> ${escapeHtml(formatFullAddress(g1))}</div>
                 </div>
-                <div>
-                  <div class="font-bold text-slate-900">২য় জামিনদার: ${escapeHtml(g2.name || '---')} (${escapeHtml(g2.phone || '---')})</div>
-                  <div>পিতা-মাতা: ${escapeHtml(g2.fatherMother || '---')} | NID: <span class="font-mono">${escapeHtml(g2.nid || '---')}</span></div>
-                  <div>ঠিকানা: ${escapeHtml(formatFullAddress(g2))}</div>
+                <div class="space-y-0.5 sm:border-l sm:border-amber-300 sm:pl-3">
+                  <div class="font-bold text-slate-950 text-[13px]">২য় জামিনদার: ${escapeHtml(g2.name || '---')} (${escapeHtml(g2.phone || '---')})</div>
+                  <div><span class="font-semibold">পিতা-মাতা:</span> ${escapeHtml(g2.fatherMother || '---')} | <span class="font-semibold">NID:</span> <span class="font-mono">${escapeHtml(g2.nid || '---')}</span></div>
+                  <div><span class="font-semibold">ঠিকানা:</span> ${escapeHtml(formatFullAddress(g2))}</div>
                 </div>
               </div>
 
               <!-- Items Table -->
-              <table class="w-full text-[9.5px] border-collapse border border-slate-400 bg-white/80">
+              <table class="w-full text-[13px] border-collapse border border-slate-500 bg-white/80">
                 <thead>
-                  <tr class="bg-slate-100">
-                    <th class="border border-slate-400 px-2 py-1 text-left">বিবরণ / চ্যাসিস, ইঞ্জিন ও গাড়ির তথ্য</th>
-                    <th class="border border-slate-400 px-1.5 py-1 text-center w-12">পরিমাণ</th>
-                    <th class="border border-slate-400 px-2 py-1 text-right w-24">দর (৳)</th>
-                    <th class="border border-slate-400 px-2 py-1 text-right w-24">মোট (৳)</th>
+                  <tr class="bg-slate-100 text-slate-950">
+                    <th class="border border-slate-500 px-3 py-2 text-left">বিবরণ / চ্যাসিস, ইঞ্জিন ও গাড়ির তথ্য</th>
+                    <th class="border border-slate-500 px-2 py-2 text-center w-16">পরিমাণ</th>
+                    <th class="border border-slate-500 px-3 py-2 text-right w-28">দর (৳)</th>
+                    <th class="border border-slate-500 px-3 py-2 text-right w-28">মোট (৳)</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${sale.items.map(it => `
                     <tr>
-                      <td class="border border-slate-400 px-2 py-1">
-                        <div class="font-bold">${escapeHtml(it.name)} ${it.condition ? `[${escapeHtml(it.condition)}]` : ''}</div>
+                      <td class="border border-slate-500 px-3 py-2.5">
+                        <div class="font-bold text-[13.5px] text-slate-950">${escapeHtml(it.name)} ${it.condition ? `[${escapeHtml(it.condition)}]` : ''}</div>
                         ${it.type === 'bike' ? `
-                          <div class="font-mono text-[9px] text-slate-700">Chassis: ${escapeHtml(it.chassis)} | Engine: ${escapeHtml(it.engine)} | Color: ${escapeHtml(it.color)}</div>
-                          ${it.regNumber || it.taxTokenExpiry ? `<div class="text-[9px] font-semibold text-slate-800">গাড়ি নং: ${escapeHtml(it.regNumber || '---')} | ট্যাক্স টোকেন মেয়াদ: ${escapeHtml(it.taxTokenExpiry || '---')}</div>` : ''}
+                          <div class="font-mono text-xs text-slate-800 mt-0.5">Chassis: ${escapeHtml(it.chassis)} | Engine: ${escapeHtml(it.engine)} | Color: ${escapeHtml(it.color)}</div>
+                          ${it.regNumber || it.taxTokenExpiry ? `<div class="text-xs font-semibold text-slate-900 mt-0.5">গাড়ি নং: ${escapeHtml(it.regNumber || '---')} | ট্যাক্স টোকেন মেয়াদ: ${escapeHtml(it.taxTokenExpiry || '---')}</div>` : ''}
                         ` : ''}
                       </td>
-                      <td class="border border-slate-400 px-1.5 py-1 text-center">${it.qty}</td>
-                      <td class="border border-slate-400 px-2 py-1 text-right">${Number(it.price).toLocaleString('en-BD')}</td>
-                      <td class="border border-slate-400 px-2 py-1 text-right font-bold">${Number(it.price * it.qty).toLocaleString('en-BD')}</td>
+                      <td class="border border-slate-500 px-2 py-2.5 text-center font-bold">${it.qty}</td>
+                      <td class="border border-slate-500 px-3 py-2.5 text-right">${Number(it.price).toLocaleString('en-BD')}</td>
+                      <td class="border border-slate-500 px-3 py-2.5 text-right font-bold">${Number(it.price * it.qty).toLocaleString('en-BD')}</td>
                     </tr>
                   `).join('')}
                   ${(sale.freeGifts || []).map(g => `
                     <tr>
-                      <td class="border border-slate-400 px-2 py-1 font-semibold text-amber-950">🎁 FREE GIFT: ${escapeHtml(g.name)}</td>
-                      <td class="border border-slate-400 px-1.5 py-1 text-center">1</td>
-                      <td class="border border-slate-400 px-2 py-1 text-right">0</td>
-                      <td class="border border-slate-400 px-2 py-1 text-right font-bold text-emerald-700">FREE</td>
+                      <td class="border border-slate-500 px-3 py-2 font-semibold text-amber-950">🎁 FREE GIFT: ${escapeHtml(g.name)}</td>
+                      <td class="border border-slate-500 px-2 py-2 text-center font-bold">1</td>
+                      <td class="border border-slate-500 px-3 py-2 text-right">0</td>
+                      <td class="border border-slate-500 px-3 py-2 text-right font-bold text-emerald-700">FREE</td>
                     </tr>
                   `).join('')}
                 </tbody>
               </table>
 
               <!-- Payment & Installment Summary -->
-              <div class="flex flex-col sm:flex-row justify-between gap-2.5 text-[9.5px]">
-                <div class="space-y-0.5 bg-slate-50/90 px-2.5 py-1.5 rounded border border-slate-300 sm:w-1/2">
+              <div class="flex flex-col sm:flex-row justify-between gap-4 text-[13px]">
+                <div class="space-y-1 bg-slate-50/85 px-4 py-3 rounded-lg border border-slate-400 sm:w-1/2">
                   <div><span class="font-bold">পেমেন্ট মাধ্যম:</span> ${escapeHtml(sale.paymentMethod)}</div>
                   ${sale.mobileWalletNumber ? `<div><span class="font-bold">প্রেরক নম্বর:</span> ${escapeHtml(sale.mobileWalletNumber)}</div>` : ''}
                   ${sale.mobileTrxId ? `<div><span class="font-bold">TrxID:</span> ${escapeHtml(sale.mobileTrxId)}</div>` : ''}
                   ${sale.bankAccountInfo ? `<div><span class="font-bold">ব্যাংক অ্যাকাউন্ট:</span> ${escapeHtml(sale.bankAccountInfo)}</div>` : ''}
                   ${hasDue ? `
-                    <div class="pt-0.5 border-t border-slate-200 font-bold text-red-700">
+                    <div class="pt-1 border-t border-slate-300 font-bold text-red-700">
                       মাসিক কমিশন: ${escapeHtml(sale.monthlyCommissionRate || 0)}% | কিস্তির তারিখ: প্রতি মাসের ${escapeHtml(sale.installmentDayOfMonth || 10)} তাং
                     </div>
-                    <div class="font-bold text-slate-900">
+                    <div class="font-bold text-slate-950">
                       পরবর্তী কিস্তি: ${escapeHtml(sale.nextInstallmentDate || '---')} | কিস্তি এমাউন্ট: ${formatTk(sale.monthlyInstallmentAmount || 0)}
                     </div>
-                  ` : ''}
+                  ` : '<div class="text-emerald-700 font-bold pt-1">সম্পূর্ণ মূল্য পরিশোধিত</div>'}
                 </div>
 
-                <div class="space-y-0.5 sm:w-1/2 text-right">
+                <div class="space-y-1 sm:w-1/2 text-right bg-slate-50/85 px-4 py-3 rounded-lg border border-slate-400">
                   <div>সাব-টোটাল: <span class="font-bold">${formatTk(sale.subtotal)}</span> | ডিসকাউন্ট: <span class="font-bold">${formatTk(sale.discount)}</span></div>
-                  <div class="text-xs font-bold border-t border-slate-300 pt-0.5">সর্বমোট বিল: ${formatTk(sale.grandTotal)}</div>
+                  <div class="text-base font-bold border-t border-slate-300 pt-1 text-slate-950">সর্বমোট বিল: ${formatTk(sale.grandTotal)}</div>
                   <div>নগদ জমা: <span class="font-bold text-emerald-700">${formatTk(sale.paidAmount)}</span> | মোট বকেয়া: <span class="font-bold text-red-600">${formatTk(sale.dueAmount)}</span></div>
-                  ${hasDue && Number(sale.totalCommission || 0) > 0 ? `<div class="text-[9px] text-slate-700">(মূল বাকি: ${formatTk(sale.principalDue || 0)} + কমিশন: ${formatTk(sale.totalCommission)})</div>` : ''}
+                  ${hasDue && Number(sale.totalCommission || 0) > 0 ? `<div class="text-xs text-slate-700">(মূল বাকি: ${formatTk(sale.principalDue || 0)} + কমিশন: ${formatTk(sale.totalCommission)})</div>` : ''}
                 </div>
               </div>
 
               <!-- Installment Warning Note -->
-              <div class="bg-red-50/80 border border-red-300 rounded px-2.5 py-1 text-[9px] font-bold text-red-950">
+              <div class="bg-red-50/85 border border-red-400 rounded-lg px-4 py-2.5 text-xs font-bold text-red-950 leading-relaxed">
                 কিস্তি অবস্যই নির্ধারিত সময়ের মধ্যে পরিশোধ করতে হবে, এর ব্যাতিক্রম হলে প্রতিষ্ঠানকে অবগত করতে হবে । কিস্তি পরিশোধ করতে ব্যর্থ হলে প্রতিস্থান গাড়ি জব্দ বা আইনি পদক্ষেপ নিতে বাধ্য থাকবে ।
               </div>
 
               <!-- Legal & Ownership Notes -->
-              <div class="bg-slate-50/90 border border-slate-300 rounded px-2.5 py-1 text-[8.8px] space-y-0.5 text-slate-800">
+              <div class="bg-slate-50/85 border border-slate-400 rounded-lg px-4 py-3 text-xs space-y-1 text-slate-900 leading-relaxed">
                 <div class="font-bold text-slate-950">সম্পূর্ণ টাকা পরিশোধ না করা পর্যন্ত মূল কাগজ না নিয়ে ক্রয়-বিক্রয় আইনগত অপরাধ । নাম্বার বিহিন মটরসাইকেল কিনলে শো-রুমে যোগাযোগ করে কিনুন, অন্যথায় পরবর্তী ঝামেলা হলে শো-রুম দায়ী থাকবে না । সম্পূর্ণ টাকা পরিশোধ না করা পর্যন্ত মটরসাইকেলটির মালিকানা দাবি করতে পারবো না</div>
-                <div class="font-bold pt-0.5">Note:</div>
+                <div class="font-bold pt-1 text-[12.5px]">Note:</div>
                 <div>▶ সাক্ষরিত রসিদ ছাড়া টাকা জমা গ্রহনযোগ্য হবে না ।</div>
                 <div>▶ ডেলিভারি চালানের সাথে আমার মটরসাইকেল এর চেসিস/ইঞ্জিন নম্বর সঠিকভাবে মিলিয়ে নিলাম ।</div>
                 <div>▶ গাড়ির সাথে সরবারহকৃত চাবির রিং,সার্ভিস এবং ওয়ারেন্টি বই,ডকুমেন্ট ব্যাগ বুঝিয়া নিলাম ।</div>
                 <div>▶ বকেয়া টাকা দেয়ার সময় কর্তিপক্ষকে অবশ্যই অবগত করবো ।</div>
                 <div>▶ সার্ভিস এবং ওয়ারেন্টি পাওয়ার জন্য অবশ্যই কোম্পানীর নির্দেশনা অনুযায়ী ফ্রি সার্ভিস এবং পেইড সার্ভিস করবো ।</div>
               </div>
+            </div>
 
-              <!-- 3 Signatures -->
-              <div class="grid grid-cols-3 gap-6 mt-7 pt-2 text-[9px] text-center">
-                <div class="border-t border-slate-600 pt-1 font-bold">Customer Signature</div>
-                <div class="border-t border-slate-600 pt-1 font-bold">Granter Signature</div>
-                <div class="border-t border-slate-600 pt-1 font-bold">Authorized Signature For ${escapeHtml(authSignLabel)}</div>
-              </div>
+            <!-- Bottom 3 Signatures Pushed Cleanly to Bottom of A4 -->
+            <div class="relative z-10 grid grid-cols-3 gap-8 mt-12 pt-4 text-xs text-center">
+              <div class="border-t-2 border-slate-700 pt-1.5 font-bold text-slate-900">Customer Signature</div>
+              <div class="border-t-2 border-slate-700 pt-1.5 font-bold text-slate-900">Granter Signature</div>
+              <div class="border-t-2 border-slate-700 pt-1.5 font-bold text-slate-900">Authorized Signature For ${escapeHtml(authSignLabel)}</div>
             </div>
           </div>
         `;
@@ -1931,6 +2007,7 @@
         setHeading('বিক্রি, বাকি ও কিস্তি আদায় খাতা');
         const sr = getCurrentShowroom();
         const mySales = db.sales.filter(s => s.showroomId === sr.id);
+        const myReceipts = db.dueCollections.filter(r => r.showroomId === sr.id);
         const dueSales = mySales.filter(s => Number(s.dueAmount || 0) > 0);
         const totalDue = dueSales.reduce((sum, s) => sum + Number(s.dueAmount || 0), 0);
         const urgentDueList = dueSales.filter(s => daysUntilDate(s.nextInstallmentDate) <= 2);
@@ -2028,6 +2105,49 @@
               </div>
             </div>
 
+            <!-- Previous Installment / Due Money Receipts History (Print & Download) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-bold text-slate-900">পূর্বের বকেয়া ও কিস্তি আদায়ের মানি রিসিট হিস্টোরি (${myReceipts.length})</h3>
+                <span class="text-xs text-slate-500">যেকোনো রিসিট পুনরায় প্রিন্ট বা ডাউনলোড করুন</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                  <thead>
+                    <tr class="bg-emerald-50 text-emerald-950">
+                      <th class="p-2.5 text-left border-b">রিসিট নং / তারিখ</th>
+                      <th class="p-2.5 text-left border-b">কাস্টমার ও মূল মেমো</th>
+                      <th class="p-2.5 text-right border-b">আদায় টাকা</th>
+                      <th class="p-2.5 text-right border-b">অবশিষ্ট বকেয়া</th>
+                      <th class="p-2.5 text-center border-b">প্রিন্ট ও ডাউনলোড</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${myReceipts.length === 0 ? `
+                      <tr><td colspan="5" class="p-5 text-center text-slate-400">এখনো কোনো কিস্তি/বকেয়া আদায়ের মানি রিসিট তৈরি হয়নি।</td></tr>
+                    ` : myReceipts.map(r => `
+                      <tr class="border-b border-slate-100 hover:bg-slate-50">
+                        <td class="p-2.5 font-mono font-bold text-emerald-800">${escapeHtml(r.id)}<br><span class="font-sans font-normal text-slate-500">${escapeHtml(r.date)} • ${escapeHtml(r.time || '')}</span></td>
+                        <td class="p-2.5"><span class="font-bold">${escapeHtml(r.customerName)}</span> (${escapeHtml(r.customerPhone)})<br><span class="font-mono text-[11px] text-slate-500">মেমো: ${escapeHtml(r.saleId)}</span></td>
+                        <td class="p-2.5 text-right font-bold text-emerald-700">${formatTk(r.collectedAmount)}</td>
+                        <td class="p-2.5 text-right font-bold text-red-600">${formatTk(r.remainingDue)}</td>
+                        <td class="p-2.5 text-center">
+                          <div class="inline-flex items-center gap-1.5">
+                            <button data-print-receipt="${escapeHtml(r.id)}" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer">
+                              প্রিন্ট
+                            </button>
+                            <button data-download-receipt="${escapeHtml(r.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+                              ডাউনলোড
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <!-- All Sales Memos -->
             <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <h3 class="text-base font-bold text-slate-900">সকল বিক্রির মেমো (২ পেজে প্রিন্ট)</h3>
@@ -2068,12 +2188,137 @@
           btn.onclick = () => openCollectInstallmentModal(sr, btn.getAttribute('data-collect-due'));
         });
 
+        document.querySelectorAll('[data-print-receipt]').forEach(btn => {
+          btn.onclick = () => {
+            const rec = db.dueCollections.find(x => x.id === btn.getAttribute('data-print-receipt'));
+            if (rec) openMoneyReceiptPrintModal(sr, rec, false);
+          };
+        });
+
+        document.querySelectorAll('[data-download-receipt]').forEach(btn => {
+          btn.onclick = () => {
+            const rec = db.dueCollections.find(x => x.id === btn.getAttribute('data-download-receipt'));
+            if (rec) downloadMoneyReceiptFile(sr, rec);
+          };
+        });
+
         document.querySelectorAll('[data-reprint-sale]').forEach(btn => {
           btn.onclick = () => {
             const rec = db.sales.find(x => x.id === btn.getAttribute('data-reprint-sale'));
             if (rec) openInvoicePrintModal(sr, rec);
           };
         });
+      }
+
+      function buildDualMoneyReceiptHtml(sr, receipt) {
+        const logoSrc = getShowroomLogo(sr);
+        const logoFallback = getShowroomFallbackLogo(sr);
+        const bikeItem = (receipt.items || []).find(i => i.type === 'bike');
+
+        const buildReceiptCopy = (label) => `
+          <div class="memo-print-page relative bg-white p-6 rounded-xl border-2 border-slate-900 text-slate-900 overflow-hidden flex flex-col justify-between min-h-[276mm] text-[13px] leading-relaxed">
+            <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0">
+              <img data-sr-logo="${escapeHtml(sr.id)}" src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt=""
+                class="memo-watermark-img w-[340px] h-[340px] object-contain opacity-20" />
+            </div>
+
+            <div class="relative z-10 space-y-5">
+              <div class="flex items-start justify-between border-b-2 border-slate-900 pb-3.5 gap-3">
+                <div class="flex items-center gap-3.5">
+                  <img data-sr-logo="${escapeHtml(sr.id)}" src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt=""
+                    class="w-16 h-16 rounded-full object-cover border-2 border-slate-700 bg-white shrink-0" />
+                  <div>
+                    <h2 class="text-xl font-bold text-slate-950">${escapeHtml(sr.name)}</h2>
+                    <p class="text-xs text-slate-700">${escapeHtml(sr.address)} | মোবাইল: ${escapeHtml(sr.phone)}</p>
+                    <p class="text-[11.5px] font-bold text-slate-900 mt-0.5">যোগাযোগঃ হেল্পলাইনঃ 01321225201, পার্টসঃ 01321225216, সার্ভিসঃ 01321225218 ,ডেসপাসঃ 01321225211</p>
+                  </div>
+                </div>
+                <div class="text-right shrink-0 space-y-1">
+                  <span class="inline-block px-3.5 py-1 rounded bg-emerald-700 text-white font-bold text-xs">MONEY RECEIPT (${escapeHtml(label)})</span>
+                  <div class="font-mono font-bold text-xs">রিসিট নং: ${escapeHtml(receipt.id)}</div>
+                  <div class="text-xs font-semibold">তারিখ: ${escapeHtml(receipt.date)} | সময়: ${escapeHtml(receipt.time)}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50/90 p-4 rounded-xl border border-slate-400">
+                <div><span class="font-bold">কাস্টমারের নাম:</span> ${escapeHtml(receipt.customerName)}</div>
+                <div><span class="font-bold">মোবাইল নম্বর:</span> <span class="font-mono font-bold">${escapeHtml(receipt.customerPhone)}</span></div>
+                <div><span class="font-bold">মূল মেমো নং:</span> <span class="font-mono font-bold">${escapeHtml(receipt.saleId)}</span></div>
+                <div><span class="font-bold">রিসিট ধরন:</span> কিস্তি / বকেয়া জমা রসিদ</div>
+                <div class="sm:col-span-2 pt-1 border-t border-slate-200"><span class="font-bold">গাড়ির বিবরণ:</span> ${bikeItem ? `${escapeHtml(bikeItem.name)} | Chassis: ${escapeHtml(bikeItem.chassis)} | Engine: ${escapeHtml(bikeItem.engine)}` : escapeHtml((receipt.items[0] && receipt.items[0].name) || '---')}</div>
+              </div>
+
+              <div class="bg-emerald-50/90 border-2 border-emerald-500 rounded-xl p-5 space-y-2.5">
+                <div class="flex justify-between text-base font-bold text-emerald-950">
+                  <span>আজকের জমা / কিস্তি আদায়:</span>
+                  <span>${formatTk(receipt.collectedAmount)}</span>
+                </div>
+                <div class="flex justify-between text-sm font-bold text-red-700 border-t border-emerald-200 pt-2">
+                  <span>টাকা দেয়ার পর অবশিষ্ট বকেয়া:</span>
+                  <span>${formatTk(receipt.remainingDue)}</span>
+                </div>
+                ${Number(receipt.remainingDue) > 0 ? `
+                  <div class="flex justify-between text-sm font-bold text-slate-950 border-t border-emerald-200 pt-2">
+                    <span>পরবর্তী কিস্তির তারিখ ও পরিমাণ:</span>
+                    <span>${escapeHtml(receipt.nextInstallmentDate)} — ${formatTk(receipt.nextInstallmentAmount)}</span>
+                  </div>
+                ` : '<div class="font-bold text-emerald-800 pt-2 border-t border-emerald-200">সম্পূর্ণ বকেয়া পরিশোধিত হয়েছে।</div>'}
+              </div>
+
+              <div class="bg-slate-50/90 border border-slate-300 rounded-lg p-3.5 text-xs space-y-1 text-slate-800">
+                <div class="font-bold">শর্তাবলি:</div>
+                <div>▶ সাক্ষরিত রসিদ ছাড়া টাকা জমা গ্রহনযোগ্য হবে না ।</div>
+                <div>▶ কিস্তি অবশ্যই নির্ধারিত সময়ের মধ্যে পরিশোধ করতে হবে ।</div>
+              </div>
+            </div>
+
+            <div class="relative z-10 grid grid-cols-2 gap-16 mt-16 pt-4 text-xs text-center">
+              <div class="border-t-2 border-slate-700 pt-1.5 font-bold">Customer Signature</div>
+              <div class="border-t-2 border-slate-700 pt-1.5 font-bold">Authorized Signature For ${escapeHtml(getAuthorizedSignName(sr))}</div>
+            </div>
+          </div>
+        `;
+
+        return `
+          <div class="w-full">
+            ${buildReceiptCopy('CUSTOMER COPY')}
+            ${buildReceiptCopy('OFFICE COPY')}
+          </div>
+        `;
+      }
+
+      function downloadMoneyReceiptFile(sr, receipt) {
+        const dualHtml = buildDualMoneyReceiptHtml(sr, receipt);
+        const fullDoc = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <title>Money Receipt - ${escapeHtml(receipt.id)}</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Hind Siliguri', sans-serif; background: #fff; margin: 0; padding: 12px; }
+    @media print {
+      @page { size: A4 portrait; margin: 8mm; }
+      body { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .memo-print-page { page-break-after: always; break-after: page; min-height: 276mm; }
+      .memo-print-page:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body onload="window.print()">
+  ${dualHtml}
+</body>
+</html>`;
+        const blob = new Blob([fullDoc], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Money_Receipt_${receipt.id}_${receipt.date}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
       function openCollectInstallmentModal(sr, saleId) {
@@ -2151,68 +2396,13 @@
           saveDb();
           syncToGoogleSheet('DUE_COLLECTION', receipt);
           closeM();
-          renderShowroomRecords();
-          openMoneyReceiptPrintModal(sr, receipt);
+          renderMainLayout();
+          openMoneyReceiptPrintModal(sr, receipt, false);
         };
       }
 
-      function openMoneyReceiptPrintModal(sr, receipt) {
-        const logoSrc = getShowroomLogo(sr);
-        const logoFallback = getShowroomFallbackLogo(sr);
-        const bikeItem = (receipt.items || []).find(i => i.type === 'bike');
-
-        const buildReceiptCopy = (label) => `
-          <div class="memo-print-page relative bg-white p-5 rounded-xl border-2 border-slate-900 text-slate-900 overflow-hidden">
-            <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-0">
-              <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Watermark"
-                class="memo-watermark-img w-64 h-64 object-contain opacity-20 grayscale" />
-            </div>
-            <div class="relative z-10 space-y-3 text-xs">
-              <div class="flex items-center justify-between border-b-2 border-slate-900 pb-2">
-                <div class="flex items-center gap-3">
-                  <img src="${escapeHtml(logoSrc)}" onerror="this.onerror=null;this.src='${logoFallback}';" alt="Logo"
-                    class="w-12 h-12 rounded-full object-cover border border-slate-400 bg-white" />
-                  <div>
-                    <h2 class="text-lg font-bold">${escapeHtml(sr.name)}</h2>
-                    <p class="text-[11px] text-slate-600">${escapeHtml(sr.address)} | মোবাইল: ${escapeHtml(sr.phone)}</p>
-                    <p class="text-[9.5px] font-bold text-slate-800">যোগাযোগঃ হেল্পলাইনঃ 01321225201, পার্টসঃ 01321225216, সার্ভিসঃ 01321225218 ,ডেসপাসঃ 01321225211</p>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <span class="px-3 py-1 rounded bg-emerald-700 text-white font-bold text-[10px]">MONEY RECEIPT (${escapeHtml(label)})</span>
-                  <div class="font-mono font-bold mt-1">রিসিট নং: ${escapeHtml(receipt.id)}</div>
-                  <div>তারিখ: ${escapeHtml(receipt.date)} | সময়: ${escapeHtml(receipt.time)}</div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50/90 p-3 rounded-lg border">
-                <div><span class="font-bold">কাস্টমার:</span> ${escapeHtml(receipt.customerName)} (${escapeHtml(receipt.customerPhone)})</div>
-                <div><span class="font-bold">মূল মেমো নং:</span> <span class="font-mono">${escapeHtml(receipt.saleId)}</span></div>
-                <div class="sm:col-span-2"><span class="font-bold">গাড়ির বিবরণ:</span> ${bikeItem ? `${escapeHtml(bikeItem.name)} | Chassis: ${escapeHtml(bikeItem.chassis)} | Engine: ${escapeHtml(bikeItem.engine)}` : escapeHtml((receipt.items[0] && receipt.items[0].name) || '---')}</div>
-              </div>
-
-              <div class="bg-emerald-50/90 border border-emerald-300 rounded-lg p-3 space-y-1">
-                <div class="flex justify-between text-sm font-bold text-emerald-900"><span>আজকের জমা / কিস্তি আদায়:</span><span>${formatTk(receipt.collectedAmount)}</span></div>
-                <div class="flex justify-between font-bold text-red-700"><span>টাকা দেয়ার পর অবশিষ্ট বকেয়া:</span><span>${formatTk(receipt.remainingDue)}</span></div>
-                ${Number(receipt.remainingDue) > 0 ? `
-                  <div class="flex justify-between font-bold text-slate-900 pt-1 border-t border-emerald-200"><span>পরবর্তী কিস্তির তারিখ ও পরিমাণ:</span><span>${escapeHtml(receipt.nextInstallmentDate)} — ${formatTk(receipt.nextInstallmentAmount)}</span></div>
-                ` : '<div class="font-bold text-emerald-800 pt-1">সম্পূর্ণ বকেয়া পরিশোধিত হয়েছে।</div>'}
-              </div>
-
-              <div class="grid grid-cols-2 gap-12 mt-12 pt-2 text-center">
-                <div class="border-t border-slate-500 pt-1 font-bold">Customer Signature</div>
-                <div class="border-t border-slate-500 pt-1 font-bold">Authorized Signature For ${escapeHtml(getAuthorizedSignName(sr))}</div>
-              </div>
-            </div>
-          </div>
-        `;
-
-        const dualReceiptHtml = `
-          <div class="w-full">
-            ${buildReceiptCopy('CUSTOMER COPY')}
-            ${buildReceiptCopy('OFFICE COPY')}
-          </div>
-        `;
+      function openMoneyReceiptPrintModal(sr, receipt, autoPrint) {
+        const dualReceiptHtml = buildDualMoneyReceiptHtml(sr, receipt);
 
         const printArea = document.getElementById('print-area');
         printArea.innerHTML = dualReceiptHtml;
@@ -2221,20 +2411,22 @@
         const modalRoot = document.getElementById('modal-root');
         modalRoot.innerHTML = `
           <div class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 no-print">
-            <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
               <div class="flex items-center justify-between border-b pb-3">
-                <h3 class="text-lg font-bold text-emerald-700">মানি রিসিট প্রস্তুত (২ পেজে প্রিন্ট হবে)</h3>
+                <h3 class="text-lg font-bold text-emerald-700">মানি রিসিট প্রস্তুত (২ পেজে প্রিন্ট ও ডাউনলোডযোগ্য)</h3>
                 <button id="close-mr-modal" class="text-slate-500 font-bold cursor-pointer">✕</button>
               </div>
               <div class="space-y-4">${dualReceiptHtml}</div>
-              <div class="flex justify-end gap-2">
-                <button id="print-mr-btn" class="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">রিসিট প্রিন্ট করুন</button>
-                <button id="close-mr-btn" class="px-4 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold cursor-pointer">বন্ধ করুন</button>
+              <div class="flex flex-wrap justify-end gap-2">
+                <button id="dl-mr-btn" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">রিসিট ডাউনলোড</button>
+                <button id="print-mr-btn" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer">রিসিট প্রিন্ট করুন</button>
+                <button id="close-mr-btn" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">বন্ধ করুন</button>
               </div>
             </div>
           </div>
         `;
         document.getElementById('print-mr-btn').onclick = () => window.print();
+        document.getElementById('dl-mr-btn').onclick = () => downloadMoneyReceiptFile(sr, receipt);
         const closeFn = () => {
           modalRoot.innerHTML = '';
           printArea.classList.add('hidden');
@@ -2242,9 +2434,12 @@
         };
         document.getElementById('close-mr-modal').onclick = closeFn;
         document.getElementById('close-mr-btn').onclick = closeFn;
+        if (autoPrint) {
+          setTimeout(() => window.print(), 250);
+        }
       }
 
-      // ==================== TRANSFER IN (TI) ====================
+      // ==================== TRANSFER IN (TI) — CLICK TI NUMBER TO VIEW DETAILS ====================
       function renderShowroomTi() {
         setHeading('Transfer In (TI) — হেড অফিস থেকে আসা চালান');
         const sr = getCurrentShowroom();
@@ -2252,66 +2447,128 @@
 
         const ws = document.getElementById('workspace');
         ws.innerHTML = `
-          <div class="space-y-4">
+          <div class="space-y-3">
+            <div class="bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-sky-900 flex items-center gap-2">
+              <i data-lucide="info" class="w-4 h-4 shrink-0"></i>
+              <span>যেকোনো TI নাম্বারের উপর ক্লিক করলে ওই চালানের মোট এমাউন্ট এবং সব প্রোডাক্টের পরিমাণ, একক দর ও মোট মূল্য দেখতে পারবেন।</span>
+            </div>
+
             ${myChallans.length === 0 ? `
               <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">এই শোরুমের জন্য কোনো চালান পাওয়া যায়নি।</div>
             ` : myChallans.map(ch => {
               const isPending = ch.status === 'Pending';
+              const isExpanded = !!session.expandedTiIds[ch.id];
+
+              const bikeRows = (ch.bikes || []).map(b => {
+                const cat = db.catalog.find(c => c.code === b.code);
+                const unitRate = Number(b.costPrice || (cat ? cat.costPrice : 0));
+                return {
+                  name: `${b.model}${b.cc ? ` (${b.cc})` : ''}`,
+                  sub: `Chassis: ${b.chassis} | Engine: ${b.engine} | Color: ${b.color}`,
+                  qty: 1,
+                  rate: unitRate,
+                  total: unitRate * 1
+                };
+              });
+
+              const itemRows = (ch.items || []).map(it => {
+                const cat = db.catalog.find(c => c.code === it.code);
+                const unitRate = Number(it.costPrice || (cat ? cat.costPrice : 0));
+                const qty = Number(it.qty || 0);
+                return {
+                  name: cat ? cat.name : it.code,
+                  sub: cat ? cat.category : 'Item',
+                  qty,
+                  rate: unitRate,
+                  total: unitRate * qty
+                };
+              });
+
+              const allRows = [...bikeRows, ...itemRows];
+              const grandTiTotal = allRows.reduce((s, r) => s + r.total, 0);
+
               return `
-                <div class="bg-white rounded-2xl border ${isPending ? 'border-amber-300' : 'border-slate-200'} p-5 shadow-xs space-y-4">
-                  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                    <div>
-                      <div class="flex items-center gap-2.5">
-                        <span class="font-mono font-bold text-base text-slate-900">${escapeHtml(ch.id)}</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(ch.status)}</span>
+                <div class="bg-white rounded-2xl border ${isPending ? 'border-amber-300' : 'border-slate-200'} shadow-xs overflow-hidden">
+                  <div data-toggle-ti="${escapeHtml(ch.id)}" class="p-4 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-slate-50 transition select-none">
+                    <div class="flex items-center gap-3">
+                      <div class="w-9 h-9 rounded-xl ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-800'} flex items-center justify-center font-bold">
+                        <i data-lucide="${isExpanded ? 'chevron-down' : 'chevron-right'}" class="w-5 h-5"></i>
                       </div>
-                      <p class="text-xs text-slate-500 mt-0.5">চালানের তারিখ: ${escapeHtml(ch.date)} • প্রেরক: সেন্ট্রাল গোডাউন</p>
-                    </div>
-
-                    ${isPending ? `
-                      <button data-accept-ti="${escapeHtml(ch.id)}" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer">
-                        <i data-lucide="check-check" class="w-4 h-4"></i>
-                        <span>চালান গ্রহণ ও স্টকে যোগ করুন (Accept TI)</span>
-                      </button>
-                    ` : `
-                      <span class="text-xs font-bold text-emerald-700 flex items-center gap-1"><i data-lucide="badge-check" class="w-4 h-4"></i> স্টকে যুক্ত হয়েছে</span>
-                    `}
-                  </div>
-
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
-                      <div class="font-bold text-slate-800 mb-2">মোটরসাইকেল (${(ch.bikes || []).length} টি)</div>
-                      <div class="space-y-2">
-                        ${(ch.bikes || []).map(b => `
-                          <div class="bg-white p-2.5 rounded-lg border border-slate-200">
-                            <div class="font-bold text-slate-900">${escapeHtml(b.model)} (${escapeHtml(b.color)})</div>
-                            <div class="font-mono text-[11px] text-slate-600">CH: ${escapeHtml(b.chassis)} | ENG: ${escapeHtml(b.engine)}</div>
-                          </div>
-                        `).join('') || '<div class="text-slate-400">কোনো বাইক নেই</div>'}
+                      <div>
+                        <div class="flex items-center gap-2.5">
+                          <span class="font-mono font-bold text-base text-slate-900 underline decoration-slate-300 underline-offset-4">TI নং: ${escapeHtml(ch.id)}</span>
+                          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${isPending ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${escapeHtml(ch.status)}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">তারিখ: ${escapeHtml(ch.date)} • বিস্তারিত দেখতে ক্লিক করুন</p>
                       </div>
                     </div>
 
-                    <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200">
-                      <div class="font-bold text-slate-800 mb-2">মার্চেন্ডাইজার ও পার্টস</div>
-                      <div class="space-y-1.5">
-                        ${(ch.items || []).map(it => {
-                          const cat = db.catalog.find(c => c.code === it.code);
-                          return `
-                            <div class="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-slate-200">
-                              <span class="font-semibold text-slate-800">${escapeHtml(cat ? cat.name : it.code)}</span>
-                              <span class="font-bold text-slate-900">${it.qty} টি</span>
-                            </div>
-                          `;
-                        }).join('') || '<div class="text-slate-400">কোনো আইটেম নেই</div>'}
-                      </div>
+                    <div class="flex items-center gap-3" onclick="event.stopPropagation()">
+                      ${isPending ? `
+                        <button data-accept-ti="${escapeHtml(ch.id)}" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                          <i data-lucide="check-check" class="w-4 h-4"></i>
+                          <span>Accept TI</span>
+                        </button>
+                      ` : `
+                        <span class="text-xs font-bold text-emerald-700 flex items-center gap-1"><i data-lucide="badge-check" class="w-4 h-4"></i> স্টকে যুক্ত</span>
+                      `}
                     </div>
                   </div>
+
+                  ${isExpanded ? `
+                    <div class="border-t border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                      <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 text-white px-4 py-2.5 rounded-xl">
+                        <span class="text-xs font-bold">চালান নং ${escapeHtml(ch.id)} — সর্বমোট চালান মূল্য (Total TI Amount):</span>
+                        <span class="text-base font-bold text-amber-300">${formatTk(grandTiTotal)}</span>
+                      </div>
+
+                      <div class="overflow-x-auto bg-white rounded-xl border border-slate-200">
+                        <table class="w-full text-xs border-collapse">
+                          <thead>
+                            <tr class="bg-slate-100 text-slate-800">
+                              <th class="p-2.5 text-left border-b">প্রোডাক্টের নাম ও বিবরণ</th>
+                              <th class="p-2.5 text-center border-b w-20">পরিমাণ</th>
+                              <th class="p-2.5 text-right border-b w-28">দর (৳)</th>
+                              <th class="p-2.5 text-right border-b w-32">মোট মূল্য (৳)</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            ${allRows.map(r => `
+                              <tr class="border-b border-slate-100">
+                                <td class="p-2.5">
+                                  <div class="font-bold text-slate-900">${escapeHtml(r.name)}</div>
+                                  <div class="font-mono text-[11px] text-slate-600">${escapeHtml(r.sub)}</div>
+                                </td>
+                                <td class="p-2.5 text-center font-bold">${r.qty} টি</td>
+                                <td class="p-2.5 text-right font-semibold">${formatTk(r.rate)}</td>
+                                <td class="p-2.5 text-right font-bold text-slate-900">${formatTk(r.total)}</td>
+                              </tr>
+                            `).join('')}
+                          </tbody>
+                          <tfoot>
+                            <tr class="bg-slate-50 font-bold text-slate-950">
+                              <td colspan="3" class="p-2.5 text-right">সর্বমোট চালান মূল্য:</td>
+                              <td class="p-2.5 text-right text-red-600 text-sm">${formatTk(grandTiTotal)}</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    </div>
+                  ` : ''}
                 </div>
               `;
             }).join('')}
           </div>
         `;
         lucide.createIcons();
+
+        document.querySelectorAll('[data-toggle-ti]').forEach(el => {
+          el.onclick = () => {
+            const id = el.getAttribute('data-toggle-ti');
+            session.expandedTiIds[id] = !session.expandedTiIds[id];
+            renderShowroomTi();
+          };
+        });
 
         document.querySelectorAll('[data-accept-ti]').forEach(btn => {
           btn.onclick = () => {
