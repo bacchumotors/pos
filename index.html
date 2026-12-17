@@ -3,6 +3,1859 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bacchu Group — Enterprise POS & ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; font-family: 'Hind Siliguri', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+
+    /* Login Screen */
+    #loginScreen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); padding: 16px;
+    }
+    .login-card {
+      background: #fff; width: 100%; max-width: 420px; border-radius: 14px;
+      padding: 28px; box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+    }
+    .login-card h1 { margin: 0 0 6px; color: var(--primary-dark); font-size: 26px; text-align: center; }
+    .login-card p { margin: 0 0 20px; color: var(--muted); text-align: center; font-size: 14px; }
+
+    /* App Layout */
+    #appScreen { display: none; min-height: 100vh; }
+    .topbar {
+      background: var(--primary-dark); color: #fff; padding: 12px 20px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .topbar .brand { font-size: 20px; font-weight: 700; }
+    .nav-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      background: rgba(255,255,255,0.15); color: #fff; border: none; padding: 8px 14px;
+      border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;
+    }
+    .nav-btn.active { background: #fff; color: var(--primary-dark); }
+    .logout-btn { background: #dc2626; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+
+    .container { max-width: 1150px; margin: 20px auto; padding: 0 14px 40px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(15,23,42,0.04);
+    }
+    .card-title {
+      font-size: 17px; font-weight: 700; color: var(--primary-dark);
+      border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin: 0 0 14px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 768px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #1e293b; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; background: #fff;
+    }
+    input[readonly] { background: #e2e8f0; font-weight: 700; color: #0f172a; }
+    .btn {
+      background: var(--primary); color: #fff; border: none; padding: 11px 20px;
+      border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-dark); }
+    .btn-success { background: #15803d; }
+    .btn-success:hover { background: #166534; }
+    .btn-outline { background: #fff; color: var(--primary-dark); border: 1px solid var(--primary); }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; font-size: 14px; }
+    th { background: #f1f5f9; }
+
+    .summary-box {
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 14px;
+      display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; font-size: 16px; font-weight: 700;
+    }
+
+    /* PRINT AREA */
+    #printArea { display: none; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: #fff; margin: 0; }
+      #loginScreen, #appScreen { display: none !important; }
+      #printArea { display: block !important; width: 210mm; margin: 0 auto; }
+
+      /* FULL A4 SALES MEMO (2 Separate Pages) */
+      .sales-page {
+        width: 210mm;
+        height: 296mm;
+        padding: 12mm 14mm;
+        box-sizing: border-box;
+        page-break-after: always;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        position: relative;
+        background: #fff;
+      }
+      .sales-page:last-child { page-break-after: auto; }
+
+      .memo-header {
+        text-align: center;
+        border-bottom: 3px double #0f172a;
+        padding-bottom: 8px;
+        margin-bottom: 10px;
+      }
+      .memo-header h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: 0.5px; color: #0f172a; }
+      .memo-header .sub { font-size: 16px; font-weight: 600; margin-top: 2px; }
+      .copy-badge {
+        display: inline-block; margin-top: 6px; padding: 4px 18px;
+        border: 2px solid #0f172a; font-size: 16px; font-weight: 700; border-radius: 4px;
+      }
+
+      .memo-meta {
+        display: flex; justify-content: space-between; font-size: 16px; font-weight: 700;
+        margin-bottom: 10px;
+      }
+
+      .memo-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+      .memo-table th, .memo-table td {
+        border: 1.5px solid #0f172a; padding: 8px 10px; font-size: 15.5px; line-height: 1.35;
+      }
+      .memo-table th { background: #e2e8f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
+      .sec-head {
+        background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        font-size: 16.5px; font-weight: 700; padding: 6px 10px; border: 1.5px solid #0f172a;
+        margin-top: 8px; border-bottom: none;
+      }
+
+      .amount-big td { font-size: 18px !important; font-weight: 700 !important; padding: 9px 10px !important; }
+
+      /* ONLY SIGNATURES AT BOTTOM */
+      .sig-grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-top: 24px;
+        padding-top: 10px;
+      }
+      .sig-box {
+        border-top: 1.8px solid #0f172a;
+        text-align: center;
+        padding-top: 6px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      /* COLLECTION / SERVICE / DESPATCH: 1 A4 PAGE WITH 2 COPIES + CUT LINE */
+      .dual-page {
+        width: 210mm;
+        height: 296mm;
+        padding: 8mm 12mm;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: #fff;
+      }
+      .half-receipt {
+        height: 132mm;
+        border: 2px solid #0f172a;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .cut-line {
+        text-align: center;
+        border-top: 2px dashed #0f172a;
+        margin: 4mm 0;
+        position: relative;
+        height: 0;
+      }
+      .cut-line span {
+        background: #fff;
+        padding: 0 12px;
+        position: relative;
+        top: -12px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .rc-header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 4px; margin-bottom: 6px; }
+      .rc-header h2 { margin: 0; font-size: 23px; }
+      .rc-header div { font-size: 14px; font-weight: 600; }
+      .rc-table { width: 100%; border-collapse: collapse; }
+      .rc-table td, .rc-table th { border: 1.5px solid #0f172a; padding: 6px 8px; font-size: 15px; line-height: 1.3; }
+      .sig-grid-2 {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <h1>বাচ্চু গ্রুপ (Bacchu Group)</h1>
+      <p>Enterprise POS & ERP System</p>
+      <div style="margin-bottom:12px;">
+        <label>শোরুম / রোল নির্বাচন করুন</label>
+        <select id="loginShowroom">
+          <option value="BM-01 | বাচ্চু মটরস (মাদারীপুর)">BM-01 — বাচ্চু মটরস (মাদারীপুর)</option>
+          <option value="AN-02 | মেসার্স আন-নূর মটরস (শরীয়তপুর)">AN-02 — মেসার্স আন-নূর মটরস (শরীয়তপুর)</option>
+          <option value="SW-03 | শোরুম ৩ (SW-03)">SW-03 — শোরুম ৩</option>
+          <option value="ADMIN | Master Admin">Master Admin</option>
+          <option value="OWNER | Owner">Owner</option>
+        </select>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>ডিপার্টমেন্ট</label>
+        <select id="loginDept">
+          <option value="SALES">Sales (সেলস)</option>
+          <option value="COLLECTION">Collection (কিস্তি/কালেকশন)</option>
+          <option value="SERVICE">Service (সার্ভিস)</option>
+          <option value="PARTS">Parts (পার্টস)</option>
+          <option value="DESPATCH">Despatch (ডেসপাস)</option>
+        </select>
+      </div>
+      <div style="margin-bottom:18px;">
+        <label>পিন / পাসওয়ার্ড (যেকোনো দিন ডেমোর জন্য)</label>
+        <input type="password" id="loginPass" value="1234" placeholder="পাসওয়ার্ড দিন" />
+      </div>
+      <button class="btn" style="width:100%;" onclick="doLogin()">লগইন করুন</button>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appScreen">
+    <div class="topbar">
+      <div>
+        <div class="brand">বাচ্চু গ্রুপ — POS & ERP</div>
+        <small id="sessionLabel" style="opacity:0.9;"></small>
+      </div>
+      <div class="nav-tabs">
+        <button class="nav-btn active" onclick="showTab('salesTab', this)">বাইক সেলস</button>
+        <button class="nav-btn" onclick="showTab('collectionTab', this)">কিস্তি / কালেকশন</button>
+        <button class="nav-btn" onclick="showTab('reportsTab', this)">রিপোর্ট</button>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">লগআউট</button>
+    </div>
+
+    <div class="container">
+
+      <!-- SALES TAB (No live report or profit shown here) -->
+      <div id="salesTab" class="section active">
+
+        <!-- 1. VEHICLE & MERCHANDISE/GIFT -->
+        <div class="card">
+          <h3 class="card-title">১. গাড়ির তথ্য ও মার্চেন্ডাইজ / গিফট</h3>
+          <div class="grid-3">
+            <div>
+              <label>চেসিসের শেষ ৫ সংখ্যা দিয়ে সার্চ</label>
+              <input type="text" id="chassisSearch" placeholder="যেমন: 12345" oninput="searchVehicle()" />
+            </div>
+            <div>
+              <label>মডেল নির্বাচন (অ্যাডমিন ফিক্সড মূল্য)</label>
+              <select id="vehicleSelect" onchange="selectVehicle()"></select>
+            </div>
+            <div>
+              <label>বিক্রয়মূল্য (ফিক্সড — এডিট করা যাবে না)</label>
+              <input type="number" id="salePrice" readonly value="0" />
+            </div>
+          </div>
+          <div class="grid-4" style="margin-top:10px;">
+            <div><label>ইঞ্জিন নং</label><input type="text" id="vEngine" readonly /></div>
+            <div><label>চেসিস নং</label><input type="text" id="vChassis" readonly /></div>
+            <div><label>রং (Color)</label><input type="text" id="vColor" readonly /></div>
+            <div><label>সিসি (CC)</label><input type="text" id="vCC" readonly /></div>
+          </div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <label>মার্চেন্ডাইজ / গিফট (বাংলায়)</label>
+              <input type="text" id="giftBn" placeholder="যেমন: হেলমেট, চাবির রিং, রেইনকোট" />
+            </div>
+            <div>
+              <label>Merchandise / Gift (English)</label>
+              <input type="text" id="giftEn" placeholder="e.g. Helmet, Key Ring, Raincoat" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. CUSTOMER DETAILS (Bilingual) -->
+        <div class="card">
+          <h3 class="card-title">২. ক্রেতার বিস্তারিত (বাংলা ও ইংরেজি)</h3>
+          <div class="grid-2">
+            <div><label>ক্রেতার নাম (বাংলায়) *</label><input type="text" id="cNameBn" /></div>
+            <div><label>Customer Name (English) *</label><input type="text" id="cNameEn" /></div>
+            <div><label>পিতা/স্বামীর নাম (বাংলায়)</label><input type="text" id="cFatherBn" /></div>
+            <div><label>Father/Husband Name (English)</label><input type="text" id="cFatherEn" /></div>
+            <div><label>গ্রাম / মহল্লা (বাংলায়)</label><input type="text" id="cVillBn" /></div>
+            <div><label>Village / Road (English)</label><input type="text" id="cVillEn" /></div>
+            <div><label>ডাকঘর (বাংলায়)</label><input type="text" id="cPostBn" /></div>
+            <div><label>Post Office (English)</label><input type="text" id="cPostEn" /></div>
+            <div><label>থানা / উপজেলা (বাংলায়)</label><input type="text" id="cThanaBn" /></div>
+            <div><label>Thana / Upazila (English)</label><input type="text" id="cThanaEn" /></div>
+            <div><label>জেলা (বাংলায়)</label><input type="text" id="cDistBn" /></div>
+            <div><label>District (English)</label><input type="text" id="cDistEn" /></div>
+            <div><label>মোবাইল নম্বর *</label><input type="text" id="cPhone" /></div>
+            <div><label>NID নম্বর *</label><input type="text" id="cNid" /></div>
+          </div>
+        </div>
+
+        <!-- 3. GUARANTOR 1 DETAILS (Bilingual) -->
+        <div class="card">
+          <h3 class="card-title">৩. ১ম জামিনদারের বিস্তারিত (বাংলা ও ইংরেজি)</h3>
+          <div class="grid-2">
+            <div><label>নাম (বাংলায়)</label><input type="text" id="g1NameBn" /></div>
+            <div><label>Name (English)</label><input type="text" id="g1NameEn" /></div>
+            <div><label>পিতা/স্বামীর নাম (বাংলায়)</label><input type="text" id="g1FatherBn" /></div>
+            <div><label>Father/Husband Name (English)</label><input type="text" id="g1FatherEn" /></div>
+            <div><label>পূর্ণ ঠিকানা (বাংলায়)</label><input type="text" id="g1AddrBn" placeholder="গ্রাম, ডাকঘর, থানা, জেলা" /></div>
+            <div><label>Full Address (English)</label><input type="text" id="g1AddrEn" placeholder="Village, Post, Thana, District" /></div>
+            <div><label>মোবাইল নম্বর</label><input type="text" id="g1Phone" /></div>
+            <div><label>NID নম্বর *</label><input type="text" id="g1Nid" /></div>
+          </div>
+        </div>
+
+        <!-- 4. GUARANTOR 2 DETAILS (Bilingual) -->
+        <div class="card">
+          <h3 class="card-title">৪. ২য় জামিনদারের বিস্তারিত (বাংলা ও ইংরেজি)</h3>
+          <div class="grid-2">
+            <div><label>নাম (বাংলায়)</label><input type="text" id="g2NameBn" /></div>
+            <div><label>Name (English)</label><input type="text" id="g2NameEn" /></div>
+            <div><label>পিতা/স্বামীর নাম (বাংলায়)</label><input type="text" id="g2FatherBn" /></div>
+            <div><label>Father/Husband Name (English)</label><input type="text" id="g2FatherEn" /></div>
+            <div><label>পূর্ণ ঠিকানা (বাংলায়)</label><input type="text" id="g2AddrBn" placeholder="গ্রাম, ডাকঘর, থানা, জেলা" /></div>
+            <div><label>Full Address (English)</label><input type="text" id="g2AddrEn" placeholder="Village, Post, Thana, District" /></div>
+            <div><label>মোবাইল নম্বর</label><input type="text" id="g2Phone" /></div>
+            <div><label>NID নম্বর *</label><input type="text" id="g2Nid" /></div>
+          </div>
+        </div>
+
+        <!-- 5. TOTAL, DISCOUNT, PAYMENT METHOD, DUE -->
+        <div class="card">
+          <h3 class="card-title">৫. মোট এমাউন্ট, ডিসকাউন্ট, পেমেন্ট মেথড ও বাকি</h3>
+          <div class="grid-4">
+            <div>
+              <label>মোট মূল্য (টাকা)</label>
+              <input type="number" id="sTotal" readonly value="0" />
+            </div>
+            <div>
+              <label>ডিসকাউন্ট (টাকা)</label>
+              <input type="number" id="sDiscount" value="0" oninput="calcSale()" />
+            </div>
+            <div>
+              <label>পেমেন্ট মেথড</label>
+              <select id="sPayMethod" onchange="togglePayFields('s')">
+                <option value="নগদ (Cash)">নগদ (Cash)</option>
+                <option value="বিকাশ / নগদ (Mobile Banking)">বিকাশ / নগদ (Mobile Banking)</option>
+                <option value="ব্যাংক / চেক (Bank/Cheque)">ব্যাংক / চেক (Bank/Cheque)</option>
+              </select>
+            </div>
+            <div>
+              <label>জমা / ডাউন পেমেন্ট (টাকা)</label>
+              <input type="number" id="sPaid" value="0" oninput="calcSale()" />
+            </div>
+          </div>
+          <div id="sExtraPay" class="grid-2" style="margin-top:10px; display:none;">
+            <div><label>প্রেরক নম্বর / ব্যাংক নাম</label><input type="text" id="sPayRef1" placeholder="Sender No / Bank Name" /></div>
+            <div><label>TrxID / চেক নং</label><input type="text" id="sPayRef2" placeholder="TrxID / Cheque No" /></div>
+          </div>
+          <div class="summary-box" style="margin-top:14px;">
+            <span>নিট প্রদেয়: <span id="lblNet">0</span> ৳</span>
+            <span>জমা: <span id="lblPaid">0</span> ৳</span>
+            <span style="color:#b91c1c;">বাকি (Due): <span id="lblDue">0</span> ৳</span>
+          </div>
+          <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-success" onclick="saveAndPrintSale()">সেভ ও ২-পেজ A4 ম্যামো প্রিন্ট করুন</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLLECTION / INSTALLMENT TAB -->
+      <div id="collectionTab" class="section">
+        <div class="card">
+          <h3 class="card-title">কিস্তি পরিশোধ / বকেয়া কালেকশন (১ পেজে ২ কপি প্রিন্ট)</h3>
+          <div class="grid-2">
+            <div><label>ক্রেতার নাম (বাংলায়) *</label><input type="text" id="colNameBn" /></div>
+            <div><label>Customer Name (English)</label><input type="text" id="colNameEn" /></div>
+            <div><label>মোবাইল নম্বর *</label><input type="text" id="colPhone" /></div>
+            <div><label>NID নম্বর</label><input type="text" id="colNid" /></div>
+            <div><label>গাড়ির মডেল ও কালার</label><input type="text" id="colModel" placeholder="যেমন: TVS Stryker 125cc (Red)" /></div>
+            <div><label>ইঞ্জিন / চেসিস নং</label><input type="text" id="colChassis" placeholder="Engine / Chassis No" /></div>
+          </div>
+          <div class="grid-4" style="margin-top:12px;">
+            <div>
+              <label>পেমেন্ট মেথড</label>
+              <select id="cPayMethod" onchange="togglePayFields('c')">
+                <option value="নগদ (Cash)">নগদ (Cash)</option>
+                <option value="বিকাশ / নগদ (Mobile Banking)">বিকাশ / নগদ (Mobile Banking)</option>
+                <option value="ব্যাংক / চেক (Bank/Cheque)">ব্যাংক / চেক (Bank/Cheque)</option>
+              </select>
+            </div>
+            <div><label>প্রাপ্ত টাকা (Paid Now) *</label><input type="number" id="colAmount" value="0" /></div>
+            <div><label>পরবর্তী কিস্তির এমাউন্ট (৳)</label><input type="number" id="colNextAmt" value="0" /></div>
+            <div><label>পরবর্তী কিস্তির তারিখ</label><input type="date" id="colNextDate" /></div>
+          </div>
+          <div id="cExtraPay" class="grid-2" style="margin-top:10px; display:none;">
+            <div><label>প্রেরক নম্বর / ব্যাংক নাম</label><input type="text" id="cPayRef1" placeholder="Sender No / Bank Name" /></div>
+            <div><label>TrxID / চেক নং</label><input type="text" id="cPayRef2" placeholder="TrxID / Cheque No" /></div>
+          </div>
+          <div style="margin-top:14px;">
+            <label>মোট অবশিষ্ট বকেয়া (টাকা)</label>
+            <input type="number" id="colDue" value="0" style="max-width:300px;" />
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-success" onclick="saveAndPrintCollection()">সেভ ও ১-পেজে ২ কপি রিসিপ্ট প্রিন্ট করুন</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORTS TAB (Separate from punching) -->
+      <div id="reportsTab" class="section">
+        <div class="card">
+          <h3 class="card-title">সেলস ও কালেকশন রিপোর্ট</h3>
+          <p style="font-size:13px; color:#475569;">মোট বিক্রয় ও কালেকশনের তালিকা (শুধুমাত্র এই আলাদা রিপোর্ট ট্যাবে দেখানো হচ্ছে)।</p>
+          <h4>বাইক সেলস রেকর্ড</h4>
+          <table>
+            <thead>
+              <tr><th>ম্যামো নং</th><th>তারিখ</th><th>ক্রেতা</th><th>মডেল</th><th>নিট মূল্য</th><th>জমা</th><th>বাকি</th></tr>
+            </thead>
+            <tbody id="salesReportBody"></tbody>
+          </table>
+          <h4 style="margin-top:20px;">কিস্তি / কালেকশন রেকর্ড</h4>
+          <table>
+            <thead>
+              <tr><th>রিসিপ্ট নং</th><th>তারিখ</th><th>ক্রেতা</th><th>পেমেন্ট মেথড</th><th>প্রাপ্ত টাকা</th><th>পরবর্তী কিস্তি</th></tr>
+            </thead>
+            <tbody id="colReportBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PRINT CONTAINER -->
+  <div id="printArea"></div>
+
+  <script>
+    const SESSION_KEY = 'BACCHU_GROUP_POS_SESSION_V7';
+    const SALES_KEY = 'BACCHU_GROUP_SALES_V7';
+    const COL_KEY = 'BACCHU_GROUP_COL_V7';
+
+    // Admin fixed vehicle catalog
+    const VEHICLES = [
+      { id: 1, model: 'TVS Stryker 125cc', cc: '125cc', color: 'Red', engine: 'EN77881', chassis: 'CH9912345', price: 148900 },
+      { id: 2, model: 'TVS Apache RTR 160 4V', cc: '160cc', color: 'Racing Blue', engine: 'EN66542', chassis: 'CH8854321', price: 247900 },
+      { id: 3, model: 'TVS Metro Plus 110cc', cc: '110cc', color: 'Black', engine: 'EN33219', chassis: 'CH7798765', price: 124900 }
+    ];
+
+    function initApp() {
+      const sel = document.getElementById('vehicleSelect');
+      sel.innerHTML = '<option value="">-- গাড়ি নির্বাচন করুন --</option>' +
+        VEHICLES.map(v => `<option value="${v.id}">${v.model} (${v.chassis.slice(-5)}) - ${v.price}৳</option>`).join('');
+
+      const saved = localStorage.getItem(SESSION_KEY);
+      if (saved) {
+        const s = JSON.parse(saved);
+        showApp(s);
+      }
+      renderReports();
+    }
+
+    function doLogin() {
+      const showroom = document.getElementById('loginShowroom').value;
+      const dept = document.getElementById('loginDept').value;
+      const session = { showroom, dept, loginTime: new Date().toLocaleString() };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      showApp(session);
+    }
+
+    function showApp(session) {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('appScreen').style.display = 'block';
+      document.getElementById('sessionLabel').innerText = `${session.showroom} | ডিপার্টমেন্ট: ${session.dept}`;
+    }
+
+    function doLogout() {
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('appScreen').style.display = 'none';
+      document.getElementById('loginScreen').style.display = 'flex';
+    }
+
+    function showTab(tabId, btn) {
+      document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (tabId === 'reportsTab') renderReports();
+    }
+
+    function searchVehicle() {
+      const q = document.getElementById('chassisSearch').value.trim();
+      if (q.length < 3) return;
+      const found = VEHICLES.find(v => v.chassis.endsWith(q));
+      if (found) {
+        document.getElementById('vehicleSelect').value = found.id;
+        fillVehicle(found);
+      }
+    }
+
+    function selectVehicle() {
+      const id = Number(document.getElementById('vehicleSelect').value);
+      const found = VEHICLES.find(v => v.id === id);
+      if (found) fillVehicle(found);
+    }
+
+    function fillVehicle(v) {
+      document.getElementById('salePrice').value = v.price;
+      document.getElementById('vEngine').value = v.engine;
+      document.getElementById('vChassis').value = v.chassis;
+      document.getElementById('vColor').value = v.color;
+      document.getElementById('vCC').value = v.cc;
+      document.getElementById('sTotal').value = v.price;
+      calcSale();
+    }
+
+    function calcSale() {
+      const total = Number(document.getElementById('sTotal').value || 0);
+      const disc = Number(document.getElementById('sDiscount').value || 0);
+      const paid = Number(document.getElementById('sPaid').value || 0);
+      const net = Math.max(0, total - disc);
+      const due = Math.max(0, net - paid);
+      document.getElementById('lblNet').innerText = net;
+      document.getElementById('lblPaid').innerText = paid;
+      document.getElementById('lblDue').innerText = due;
+    }
+
+    function togglePayFields(prefix) {
+      const m = document.getElementById(prefix + 'PayMethod').value;
+      document.getElementById(prefix + 'ExtraPay').style.display = m.includes('নগদ (Cash)') ? 'none' : 'grid';
+    }
+
+    function biText(bn, en) {
+      if (bn && en) return `${bn} / ${en}`;
+      return bn || en || '-';
+    }
+
+    function saveAndPrintSale() {
+      const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+      const vId = Number(document.getElementById('vehicleSelect').value);
+      const v = VEHICLES.find(x => x.id === vId);
+      if (!v) return alert('দয়া করে একটি গাড়ি নির্বাচন করুন।');
+
+      const cNameBn = document.getElementById('cNameBn').value.trim();
+      const cNameEn = document.getElementById('cNameEn').value.trim();
+      if (!cNameBn && !cNameEn) return alert('ক্রেতার নাম দিন।');
+
+      const total = Number(document.getElementById('sTotal').value || 0);
+      const disc = Number(document.getElementById('sDiscount').value || 0);
+      const paid = Number(document.getElementById('sPaid').value || 0);
+      const net = Math.max(0, total - disc);
+      const due = Math.max(0, net - paid);
+
+      const memo = {
+        memoNo: 'BG-' + Date.now().toString().slice(-6),
+        date: new Date().toLocaleDateString('bn-BD'),
+        showroom: session.showroom || 'বাচ্চু মটরস',
+        vehicle: v,
+        gift: biText(document.getElementById('giftBn').value.trim(), document.getElementById('giftEn').value.trim()),
+        cName: biText(cNameBn, cNameEn),
+        cFather: biText(document.getElementById('cFatherBn').value.trim(), document.getElementById('cFatherEn').value.trim()),
+        cAddrBn: [document.getElementById('cVillBn').value, document.getElementById('cPostBn').value, document.getElementById('cThanaBn').value, document.getElementById('cDistBn').value].filter(Boolean).join(', '),
+        cAddrEn: [document.getElementById('cVillEn').value, document.getElementById('cPostEn').value, document.getElementById('cThanaEn').value, document.getElementById('cDistEn').value].filter(Boolean).join(', '),
+        cPhone: document.getElementById('cPhone').value.trim(),
+        cNid: document.getElementById('cNid').value.trim(),
+        g1Name: biText(document.getElementById('g1NameBn').value.trim(), document.getElementById('g1NameEn').value.trim()),
+        g1Father: biText(document.getElementById('g1FatherBn').value.trim(), document.getElementById('g1FatherEn').value.trim()),
+        g1Addr: biText(document.getElementById('g1AddrBn').value.trim(), document.getElementById('g1AddrEn').value.trim()),
+        g1Phone: document.getElementById('g1Phone').value.trim(),
+        g1Nid: document.getElementById('g1Nid').value.trim(),
+        g2Name: biText(document.getElementById('g2NameBn').value.trim(), document.getElementById('g2NameEn').value.trim()),
+        g2Father: biText(document.getElementById('g2FatherBn').value.trim(), document.getElementById('g2FatherEn').value.trim()),
+        g2Addr: biText(document.getElementById('g2AddrBn').value.trim(), document.getElementById('g2AddrEn').value.trim()),
+        g2Phone: document.getElementById('g2Phone').value.trim(),
+        g2Nid: document.getElementById('g2Nid').value.trim(),
+        total, disc, net, paid, due,
+        payMethod: document.getElementById('sPayMethod').value,
+        payRef1: document.getElementById('sPayRef1').value.trim(),
+        payRef2: document.getElementById('sPayRef2').value.trim()
+      };
+
+      const sales = JSON.parse(localStorage.getItem(SALES_KEY) || '[]');
+      sales.unshift(memo);
+      localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+
+      const buildPage = (copyLabel) => `
+        <div class="sales-page">
+          <div>
+            <div class="memo-header">
+              <h1>বাচ্চু গ্রুপ (Bacchu Group)</h1>
+              <div class="sub">${memo.showroom}</div>
+              <div class="copy-badge">${copyLabel}</div>
+            </div>
+            <div class="memo-meta">
+              <span>ম্যামো নং: ${memo.memoNo}</span>
+              <span>তারিখ: ${memo.date}</span>
+            </div>
+
+            <div class="sec-head">১. গাড়ির তথ্য ও মার্চেন্ডাইজ / গিফট</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>মডেল:</strong> ${memo.vehicle.model} (${memo.vehicle.cc})</td>
+                <td width="50%"><strong>রং (Color):</strong> ${memo.vehicle.color}</td>
+              </tr>
+              <tr>
+                <td><strong>ইঞ্জিন নং:</strong> ${memo.vehicle.engine}</td>
+                <td><strong>চেসিস নং:</strong> ${memo.vehicle.chassis}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>মার্চেন্ডাইজ / গিফট:</strong> ${memo.gift}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">২. ক্রেতার বিস্তারিত</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${memo.cName}</td>
+                <td width="50%"><strong>পিতা/স্বামী:</strong> ${memo.cFather}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ঠিকানা (বাংলা):</strong> ${memo.cAddrBn || '-'} <br/> <strong>Address (EN):</strong> ${memo.cAddrEn || '-'}</td>
+              </tr>
+              <tr>
+                <td><strong>মোবাইল:</strong> ${memo.cPhone || '-'}</td>
+                <td><strong>NID নম্বর:</strong> ${memo.cNid || '-'}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">৩. ১ম জামিনদারের বিস্তারিত</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${memo.g1Name}</td>
+                <td width="50%"><strong>পিতা/স্বামী:</strong> ${memo.g1Father}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ঠিকানা:</strong> ${memo.g1Addr}</td>
+              </tr>
+              <tr>
+                <td><strong>মোবাইল:</strong> ${memo.g1Phone || '-'}</td>
+                <td><strong>NID নম্বর:</strong> ${memo.g1Nid || '-'}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">৪. ২য় জামিনদারের বিস্তারিত</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${memo.g2Name}</td>
+                <td width="50%"><strong>পিতা/স্বামী:</strong> ${memo.g2Father}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ঠিকানা:</strong> ${memo.g2Addr}</td>
+              </tr>
+              <tr>
+                <td><strong>মোবাইল:</strong> ${memo.g2Phone || '-'}</td>
+                <td><strong>NID নম্বর:</strong> ${memo.g2Nid || '-'}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">৫. হিসাব ও পেমেন্ট বিবরণ</div>
+            <table class="memo-table amount-big">
+              <tr>
+                <td width="50%">মোট মূল্য: ${memo.total} ৳</td>
+                <td width="50%">ডিসকাউন্ট: ${memo.disc} ৳</td>
+              </tr>
+              <tr>
+                <td>নিট প্রদেয়: ${memo.net} ৳</td>
+                <td>পেমেন্ট মেথড: ${memo.payMethod} ${memo.payRef2 ? `(${memo.payRef2})` : ''}</td>
+              </tr>
+              <tr>
+                <td>জমা / প্রাপ্ত: ${memo.paid} ৳</td>
+                <td>বাকি (Due): ${memo.due} ৳</td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="sig-grid-4">
+            <div class="sig-box">ক্রেতার স্বাক্ষর<br/>Customer Signature</div>
+            <div class="sig-box">১ম জামিনদারের স্বাক্ষর<br/>1st Guarantor Signature</div>
+            <div class="sig-box">২য় জামিনদারের স্বাক্ষর<br/>2nd Guarantor Signature</div>
+            <div class="sig-box">অনুমোদিত স্বাক্ষর<br/>Authorized Signature</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printArea').innerHTML = buildPage('CUSTOMER COPY') + buildPage('OFFICE COPY');
+      setTimeout(() => window.print(), 200);
+    }
+
+    function saveAndPrintCollection() {
+      const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+      const name = biText(document.getElementById('colNameBn').value.trim(), document.getElementById('colNameEn').value.trim());
+      if (name === '-') return alert('ক্রেতার নাম দিন।');
+
+      const rec = {
+        recNo: 'COL-' + Date.now().toString().slice(-6),
+        date: new Date().toLocaleDateString('bn-BD'),
+        showroom: session.showroom || 'বাচ্চু মটরস',
+        name,
+        phone: document.getElementById('colPhone').value.trim() || '-',
+        nid: document.getElementById('colNid').value.trim() || '-',
+        model: document.getElementById('colModel').value.trim() || '-',
+        chassis: document.getElementById('colChassis').value.trim() || '-',
+        payMethod: document.getElementById('cPayMethod').value,
+        payRef1: document.getElementById('cPayRef1').value.trim(),
+        payRef2: document.getElementById('cPayRef2').value.trim(),
+        amount: Number(document.getElementById('colAmount').value || 0),
+        due: Number(document.getElementById('colDue').value || 0),
+        nextAmt: Number(document.getElementById('colNextAmt').value || 0),
+        nextDate: document.getElementById('colNextDate').value || '-'
+      };
+
+      const cols = JSON.parse(localStorage.getItem(COL_KEY) || '[]');
+      cols.unshift(rec);
+      localStorage.setItem(COL_KEY, JSON.stringify(cols));
+
+      const buildHalf = (copyLabel) => `
+        <div class="half-receipt">
+          <div>
+            <div class="rc-header">
+              <h2>বাচ্চু গ্রুপ — কিস্তি / কালেকশন রিসিপ্ট (${copyLabel})</h2>
+              <div>${rec.showroom} | রিসিপ্ট নং: ${rec.recNo} | তারিখ: ${rec.date}</div>
+            </div>
+            <table class="rc-table">
+              <tr>
+                <td width="50%"><strong>ক্রেতার নাম:</strong> ${rec.name}</td>
+                <td width="50%"><strong>মোবাইল:</strong> ${rec.phone}</td>
+              </tr>
+              <tr>
+                <td><strong>NID নম্বর:</strong> ${rec.nid}</td>
+                <td><strong>গাড়ির মডেল:</strong> ${rec.model}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ইঞ্জিন / চেসিস নং:</strong> ${rec.chassis}</td>
+              </tr>
+              <tr>
+                <td><strong>পেমেন্ট মেথড:</strong> ${rec.payMethod} ${rec.payRef2 ? `(${rec.payRef2})` : ''}</td>
+                <td><strong style="font-size:17px;">প্রাপ্ত টাকা: ${rec.amount} ৳</strong></td>
+              </tr>
+              <tr>
+                <td><strong>পরবর্তী কিস্তির এমাউন্ট:</strong> ${rec.nextAmt} ৳</td>
+                <td><strong>পরবর্তী কিস্তির তারিখ:</strong> ${rec.nextDate}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>মোট অবশিষ্ট বকেয়া (Due):</strong> ${rec.due} ৳</td>
+              </tr>
+            </table>
+          </div>
+          <div class="sig-grid-2">
+            <div class="sig-box">ক্রেতার স্বাক্ষর / Customer Signature</div>
+            <div class="sig-box">আদায়কারীর স্বাক্ষর / Authorized Signature</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printArea').innerHTML = `
+        <div class="dual-page">
+          ${buildHalf('CUSTOMER COPY')}
+          <div class="cut-line"><span>✂ এখান থেকে কাটুন / Cut Here ✂</span></div>
+          ${buildHalf('OFFICE COPY')}
+        </div>
+      `;
+      setTimeout(() => window.print(), 200);
+    }
+
+    function renderReports() {
+      const sales = JSON.parse(localStorage.getItem(SALES_KEY) || '[]');
+      document.getElementById('salesReportBody').innerHTML = sales.map(s => `
+        <tr><td>${s.memoNo}</td><td>${s.date}</td><td>${s.cName}</td><td>${s.vehicle.model}</td><td>${s.net}৳</td><td>${s.paid}৳</td><td>${s.due}৳</td></tr>
+      `).join('') || '<tr><td colspan="7" style="text-align:center;">কোনো সেলস রেকর্ড নেই</td></tr>';
+
+      const cols = JSON.parse(localStorage.getItem(COL_KEY) || '[]');
+      document.getElementById('colReportBody').innerHTML = cols.map(c => `
+        <tr><td>${c.recNo}</td><td>${c.date}</td><td>${c.name}</td><td>${c.payMethod}</td><td>${c.amount}৳</td><td>${c.nextAmt}৳ (${c.nextDate})</td></tr>
+      `).join('') || '<tr><td colspan="6" style="text-align:center;">কোনো কালেকশন রেকর্ড নেই</td></tr>';
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
+এটি সেভ করে রান করলে আপনার চাহিদা অনুযায়ী বড় অক্ষরের ফুল-পেজ A4 সেলস ম্যামো (২ আলাদা পেজে) এবং ১ পেজে ২ কপি কালেকশন রিসিপ্ট (মাঝখানে কাটার দাগসহ) সরাসরি প্রিন্ট হবে। আর কোনো ছোট পরিবর্তন লাগলে জানান!
+
+সব কোড এখানে ? এটার পূর্বের কোডের সাথে সংযোজন করে দাও এই কমান্ড
+
+এখানে তো অনেক অল্প কোড লাগছে
+
+আপনার কথা একদম ঠিক—আগের কোডটি সংক্ষিপ্ত আকারে দেওয়া হয়েছিল। এবার আমি আপনার পূর্বের সম্পূর্ণ বাচ্চু গ্রুপ (Bacchu Group) POS & ERP কাঠামোর সাথে নিচের সবগুলো নতুন চাহিদা একত্রিত করে সম্পূর্ণ index.html কোড দিচ্ছি:
+
+পূর্বের পূর্ণ কাঠামো: ৩টি শো-রুম (BM-01, AN-02, SW-03), Master Admin, Owner, Despatch ও ডিপার্টমেন্ট ভিত্তিক (Sales, Service, Parts, Collection) লগইন, ৩৩টি সিক্রেট রেভিনিউ হেড (শুধুমাত্র Admin/Owner-এর জন্য, মেমোতে বা শো-রুমের স্ক্রিনে নেই), চেসিসের শেষ ৫ সংখ্যা দিয়ে স্মার্ট সার্চ, এবং Service, Parts, Despatch ট্যাব।
+
+ফর্মের ক্রম: ১. গাড়ি ও মার্চেন্ডাইজ/গিফট → ২. ক্রেতার বিস্তারিত → ৩. ১ম জামিনদার → ৪. ২য় জামিনদার → ৫. মোট এমাউন্ট, ডিসকাউন্ট, পেমেন্ট মেথড (নগদ / বিকাশ-নগদ / ব্যাংক-চেক) ও বাকি।
+
+সবকিছুতে বাংলা ও ইংরেজির ২টি আলাদা ঘর: ক্রেতা, ১ম জামিনদার ও ২য় জামিনদারের নাম, পিতা/মাতা, গ্রাম, ডাকঘর, থানা, জেলা এবং গিফট—সবকিছুর জন্য আলাদা বাংলা ও English ঘর এবং সবার NID নম্বর।
+
+বড় A4 সেলস ম্যামো (২ পেজ): ফন্ট ও স্পেসিং বড় করা হয়েছে যাতে পুরো A4 পেজজুড়ে ছড়িয়ে থাকে। নিচে অতিরিক্ত কোনো নোট নেই—শুধু ৪টি স্বাক্ষরের ঘর (Customer, 1st Guarantor, 2nd Guarantor, Authorized)।
+
+কিস্তি/কালেকশন রিসিপ্ট (১টি A4 পেজে ২ কপি + কাটার দাগ): পেমেন্ট মেথড (নগদ/বিকাশ-নগদ/ব্যাংক) রাখা হয়েছে; প্রিন্টে কাস্টমার ডিটেলস, গাড়ির ডিটেলস, প্রাপ্ত পেমেন্ট, পরবর্তী কিস্তির এমাউন্ট ও তারিখ বড় অক্ষরে উপরে CUSTOMER COPY ও নিচে OFFICE COPY এবং মাঝখানে ✂ কাটার দাগ সহ প্রিন্ট হবে।
+
+স্থায়ী লগইন: লগআউট না করা পর্যন্ত ব্রাউজার রিফ্রেশ করলেও লগইন থাকবে।
+
+HTML
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bacchu Group — Enterprise POS & ERP (Complete)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e3a8a;
+      --bg: #eef2f6;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    * { box-sizing: border-box; font-family: 'Hind Siliguri', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+
+    /* Royal Blue & White Login */
+    #loginScreen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #172554 0%, #1d4ed8 55%, #3b82f6 100%); padding: 16px;
+    }
+    .login-card {
+      background: #ffffff; width: 100%; max-width: 450px; border-radius: 16px;
+      padding: 30px; box-shadow: 0 24px 50px rgba(15,23,42,0.3); border-top: 6px solid #1d4ed8;
+    }
+    .login-card h1 { margin: 0 0 4px; color: #1e3a8a; font-size: 28px; text-align: center; }
+    .login-card p { margin: 0 0 20px; color: #475569; text-align: center; font-size: 14px; }
+
+    /* Topbar & Navigation */
+    #appScreen { display: none; min-height: 100vh; }
+    .topbar {
+      background: linear-gradient(90deg, #172554, #1e3a8a); color: #fff;
+      padding: 12px 20px; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .topbar .brand { font-size: 21px; font-weight: 700; }
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .nav-btn {
+      background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+      padding: 7px 13px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 13.5px;
+    }
+    .nav-btn.active { background: #fff; color: #1e3a8a; border-color: #fff; }
+    .logout-btn {
+      background: #dc2626; color: #fff; border: none; padding: 8px 14px;
+      border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 13.5px;
+    }
+
+    .container { max-width: 1220px; margin: 20px auto; padding: 0 14px 50px; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+    }
+    .card-title {
+      font-size: 17px; font-weight: 700; color: var(--primary-dark);
+      border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin: 0 0 14px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 820px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #1e293b; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; background: #fff;
+    }
+    input[readonly] { background: #e2e8f0; font-weight: 700; color: #0f172a; }
+
+    .btn {
+      background: var(--primary); color: #fff; border: none; padding: 11px 20px;
+      border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { background: var(--primary-dark); }
+    .btn-success { background: #15803d; }
+    .btn-success:hover { background: #166534; }
+
+    .summary-box {
+      background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 10px; padding: 14px;
+      display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between;
+      font-size: 16.5px; font-weight: 700;
+    }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; font-size: 14px; }
+    th { background: #f1f5f9; font-weight: 700; }
+
+    .rev-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-top: 10px;
+    }
+    .rev-item {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px;
+      font-size: 13px; display: flex; justify-content: space-between; font-weight: 600;
+    }
+
+    /* PRINT AREA */
+    #printArea { display: none; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: #fff; margin: 0; }
+      #loginScreen, #appScreen { display: none !important; }
+      #printArea { display: block !important; width: 210mm; margin: 0 auto; }
+
+      /* FULL A4 SALES MEMO — 2 SEPARATE PAGES */
+      .sales-page {
+        width: 210mm;
+        height: 296mm;
+        padding: 11mm 13mm;
+        box-sizing: border-box;
+        page-break-after: always;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: #fff;
+      }
+      .sales-page:last-child { page-break-after: auto; }
+
+      .memo-header {
+        text-align: center;
+        border-bottom: 3px double #0f172a;
+        padding-bottom: 6px;
+        margin-bottom: 8px;
+      }
+      .memo-header h1 { margin: 0; font-size: 33px; font-weight: 700; color: #0f172a; }
+      .memo-header .sub { font-size: 16px; font-weight: 700; margin-top: 2px; }
+      .copy-badge {
+        display: inline-block; margin-top: 5px; padding: 3px 20px;
+        border: 2px solid #0f172a; font-size: 16px; font-weight: 700; border-radius: 4px;
+      }
+
+      .memo-meta {
+        display: flex; justify-content: space-between; font-size: 16.5px; font-weight: 700;
+        margin-bottom: 8px;
+      }
+
+      .sec-head {
+        background: #e2e8f0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        font-size: 16.5px; font-weight: 700; padding: 5px 10px;
+        border: 1.5px solid #0f172a; border-bottom: none; margin-top: 7px;
+      }
+      .memo-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+      .memo-table td, .memo-table th {
+        border: 1.5px solid #0f172a; padding: 7.5px 10px;
+        font-size: 15.5px; line-height: 1.35;
+      }
+      .amount-big td { font-size: 18px !important; font-weight: 700 !important; padding: 8.5px 10px !important; }
+
+      /* ONLY 4 SIGNATURES AT BOTTOM */
+      .sig-grid-4 {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+        margin-top: 26px; padding-top: 10px;
+      }
+      .sig-box {
+        border-top: 1.8px solid #0f172a; text-align: center;
+        padding-top: 6px; font-size: 14px; font-weight: 700;
+      }
+
+      /* COLLECTION / SERVICE / PARTS / DESPATCH: 1 A4 PAGE WITH 2 COPIES + CUT LINE */
+      .dual-page {
+        width: 210mm; height: 296mm; padding: 7mm 11mm; box-sizing: border-box;
+        display: flex; flex-direction: column; justify-content: space-between; background: #fff;
+      }
+      .half-receipt {
+        height: 133mm; border: 2px solid #0f172a; padding: 9px 13px;
+        display: flex; flex-direction: column; justify-content: space-between;
+      }
+      .cut-line {
+        text-align: center; border-top: 2px dashed #0f172a; margin: 3.5mm 0; height: 0;
+      }
+      .cut-line span {
+        background: #fff; padding: 0 12px; position: relative; top: -12px;
+        font-size: 14px; font-weight: 700;
+      }
+      .rc-header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 4px; margin-bottom: 5px; }
+      .rc-header h2 { margin: 0; font-size: 23px; }
+      .rc-header div { font-size: 14px; font-weight: 700; }
+      .rc-table { width: 100%; border-collapse: collapse; }
+      .rc-table td, .rc-table th { border: 1.5px solid #0f172a; padding: 6px 8px; font-size: 15.5px; line-height: 1.3; }
+      .sig-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 45px; margin-top: 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen">
+    <div class="login-card">
+      <h1>বাচ্চু গ্রুপ (Bacchu Group)</h1>
+      <p>Multi-Showroom & Department-Isolated POS / ERP</p>
+
+      <div style="margin-bottom:12px;">
+        <label>শোরুম / রোল নির্বাচন করুন</label>
+        <select id="loginShowroom">
+          <option value="BM-01 | বাচ্চু মটরস (মাদারীপুর)">BM-01 — বাচ্চু মটরস (মাদারীপুর)</option>
+          <option value="AN-02 | মেসার্স আন-নূর মটরস (শরীয়তপুর)">AN-02 — মেসার্স আন-নূর মটরস (শরীয়তপুর)</option>
+          <option value="SW-03 | শোরুম ৩ (SW-03)">SW-03 — শোরুম ৩ (SW-03)</option>
+          <option value="ADMIN | Master Admin">Master Admin</option>
+          <option value="OWNER | Owner">Owner</option>
+          <option value="DESPATCH | Despatch">Despatch</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label>ডিপার্টমেন্ট</label>
+        <select id="loginDept">
+          <option value="SALES">Sales (বাইক সেলস)</option>
+          <option value="COLLECTION">Collection (কিস্তি/কালেকশন)</option>
+          <option value="SERVICE">Service (সার্ভিস)</option>
+          <option value="PARTS">Parts (পার্টস)</option>
+          <option value="DESPATCH">Despatch (ডেসপাস)</option>
+        </select>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <label>পিন / পাসওয়ার্ড</label>
+        <input type="password" id="loginPass" value="1234" placeholder="পাসওয়ার্ড দিন" />
+      </div>
+
+      <button class="btn" style="width:100%;" onclick="doLogin()">লগইন করুন</button>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION -->
+  <div id="appScreen">
+    <div class="topbar">
+      <div>
+        <div class="brand">বাচ্চু গ্রুপ — POS & ERP</div>
+        <small id="sessionLabel" style="opacity:0.92;"></small>
+      </div>
+      <div class="nav-tabs" id="navTabs">
+        <button class="nav-btn active" data-tab="salesTab" onclick="showTab('salesTab', this)">বাইক সেলস</button>
+        <button class="nav-btn" data-tab="collectionTab" onclick="showTab('collectionTab', this)">কিস্তি / কালেকশন</button>
+        <button class="nav-btn" data-tab="servicePartsTab" onclick="showTab('servicePartsTab', this)">সার্ভিস / পার্টস / ডেসপাস</button>
+        <button class="nav-btn" data-tab="reportsTab" onclick="showTab('reportsTab', this)">রিপোর্ট</button>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">লগআউট</button>
+    </div>
+
+    <div class="container">
+
+      <!-- 1. SALES TAB (Clean punching screen, no live report or profit shown) -->
+      <div id="salesTab" class="section active">
+
+        <!-- Step 1: Vehicle & Merchandise/Gift -->
+        <div class="card">
+          <h3 class="card-title">১. গাড়ির তথ্য ও মার্চেন্ডাইজ / গিফট</h3>
+          <div class="grid-3">
+            <div>
+              <label>চেসিসের শেষ ৫ সংখ্যা দিয়ে সার্চ</label>
+              <input type="text" id="chassisSearch" placeholder="যেমন: 12345" oninput="searchVehicle()" />
+            </div>
+            <div>
+              <label>মডেল নির্বাচন (অ্যাডমিন নির্ধারিত ফিক্সড মূল্য)</label>
+              <select id="vehicleSelect" onchange="selectVehicle()"></select>
+            </div>
+            <div>
+              <label>বিক্রয়মূল্য (ফিক্সড — এডিট করা যাবে না)</label>
+              <input type="number" id="salePrice" readonly value="0" />
+            </div>
+          </div>
+
+          <div class="grid-4" style="margin-top:10px;">
+            <div><label>ইঞ্জিন নং</label><input type="text" id="vEngine" readonly /></div>
+            <div><label>চেসিস নং</label><input type="text" id="vChassis" readonly /></div>
+            <div><label>রং (Color)</label><input type="text" id="vColor" readonly /></div>
+            <div><label>সিসি (CC)</label><input type="text" id="vCC" readonly /></div>
+          </div>
+
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <label>মার্চেন্ডাইজ / গিফট (বাংলায়)</label>
+              <input type="text" id="giftBn" placeholder="যেমন: হেলমেট, চাবির রিং, রেইনকোট" />
+            </div>
+            <div>
+              <label>Merchandise / Gift (English)</label>
+              <input type="text" id="giftEn" placeholder="e.g. Helmet, Key Ring, Raincoat" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Customer Details (Bilingual for all fields + NID) -->
+        <div class="card">
+          <h3 class="card-title">২. ক্রেতার বিস্তারিত (বাংলা ও ইংরেজি — সব ঘর আলাদা)</h3>
+          <div class="grid-2">
+            <div><label>ক্রেতার নাম (বাংলায়) *</label><input type="text" id="cNameBn" /></div>
+            <div><label>Customer Name (English) *</label><input type="text" id="cNameEn" /></div>
+            <div><label>পিতা/স্বামীর নাম (বাংলায়)</label><input type="text" id="cFatherBn" /></div>
+            <div><label>Father/Husband Name (English)</label><input type="text" id="cFatherEn" /></div>
+            <div><label>গ্রাম / মহল্লা (বাংলায়)</label><input type="text" id="cVillBn" /></div>
+            <div><label>Village / Road (English)</label><input type="text" id="cVillEn" /></div>
+            <div><label>ডাকঘর (বাংলায়)</label><input type="text" id="cPostBn" /></div>
+            <div><label>Post Office (English)</label><input type="text" id="cPostEn" /></div>
+            <div><label>থানা / উপজেলা (বাংলায়)</label><input type="text" id="cThanaBn" /></div>
+            <div><label>Thana / Upazila (English)</label><input type="text" id="cThanaEn" /></div>
+            <div><label>জেলা (বাংলায়)</label><input type="text" id="cDistBn" /></div>
+            <div><label>District (English)</label><input type="text" id="cDistEn" /></div>
+            <div><label>মোবাইল নম্বর *</label><input type="text" id="cPhone" /></div>
+            <div><label>ক্রেতার NID নম্বর *</label><input type="text" id="cNid" /></div>
+          </div>
+        </div>
+
+        <!-- Step 3: Guarantor 1 Details (Bilingual for all fields + NID) -->
+        <div class="card">
+          <h3 class="card-title">৩. ১ম জামিনদারের বিস্তারিত (বাংলা ও ইংরেজি)</h3>
+          <div class="grid-2">
+            <div><label>নাম (বাংলায়)</label><input type="text" id="g1NameBn" /></div>
+            <div><label>Name (English)</label><input type="text" id="g1NameEn" /></div>
+            <div><label>পিতা/স্বামীর নাম (বাংলায়)</label><input type="text" id="g1FatherBn" /></div>
+            <div><label>Father/Husband Name (English)</label><input type="text" id="g1FatherEn" /></div>
+            <div><label>গ্রাম / মহল্লা (বাংলায়)</label><input type="text" id="g1VillBn" /></div>
+            <div><label>Village / Road (English)</label><input type="text" id="g1VillEn" /></div>
+            <div><label>ডাকঘর (বাংলায়)</label><input type="text" id="g1PostBn" /></div>
+            <div><label>Post Office (English)</label><input type="text" id="g1PostEn" /></div>
+            <div><label>থানা ও জেলা (বাংলায়)</label><input type="text" id="g1ThanaDistBn" /></div>
+            <div><label>Thana & District (English)</label><input type="text" id="g1ThanaDistEn" /></div>
+            <div><label>মোবাইল নম্বর</label><input type="text" id="g1Phone" /></div>
+            <div><label>১ম জামিনদারের NID নম্বর *</label><input type="text" id="g1Nid" /></div>
+          </div>
+        </div>
+
+        <!-- Step 4: Guarantor 2 Details (Bilingual for all fields + NID) -->
+        <div class="card">
+          <h3 class="card-title">৪. ২য় জামিনদারের বিস্তারিত (বাংলা ও ইংরেজি)</h3>
+          <div class="grid-2">
+            <div><label>নাম (বাংলায়)</label><input type="text" id="g2NameBn" /></div>
+            <div><label>Name (English)</label><input type="text" id="g2NameEn" /></div>
+            <div><label>পিতা/স্বামীর নাম (বাংলায়)</label><input type="text" id="g2FatherBn" /></div>
+            <div><label>Father/Husband Name (English)</label><input type="text" id="g2FatherEn" /></div>
+            <div><label>গ্রাম / মহল্লা (বাংলায়)</label><input type="text" id="g2VillBn" /></div>
+            <div><label>Village / Road (English)</label><input type="text" id="g2VillEn" /></div>
+            <div><label>ডাকঘর (বাংলায়)</label><input type="text" id="g2PostBn" /></div>
+            <div><label>Post Office (English)</label><input type="text" id="g2PostEn" /></div>
+            <div><label>থানা ও জেলা (বাংলায়)</label><input type="text" id="g2ThanaDistBn" /></div>
+            <div><label>Thana & District (English)</label><input type="text" id="g2ThanaDistEn" /></div>
+            <div><label>মোবাইল নম্বর</label><input type="text" id="g2Phone" /></div>
+            <div><label>২য় জামিনদারের NID নম্বর *</label><input type="text" id="g2Nid" /></div>
+          </div>
+        </div>
+
+        <!-- Step 5: Total Amount, Discount, Payment Method, Due -->
+        <div class="card">
+          <h3 class="card-title">৫. মোট এমাউন্ট, ডিসকাউন্ট, পেমেন্ট মেথড ও বাকি</h3>
+          <div class="grid-4">
+            <div>
+              <label>মোট এমাউন্ট (টাকা)</label>
+              <input type="number" id="sTotal" readonly value="0" />
+            </div>
+            <div>
+              <label>ডিসকাউন্ট (টাকা)</label>
+              <input type="number" id="sDiscount" value="0" oninput="calcSale()" />
+            </div>
+            <div>
+              <label>পেমেন্ট মেথড</label>
+              <select id="sPayMethod" onchange="togglePayFields('s')">
+                <option value="নগদ (Cash)">নগদ (Cash)</option>
+                <option value="বিকাশ / নগদ (Mobile Banking)">বিকাশ / নগদ (Mobile Banking)</option>
+                <option value="ব্যাংক / চেক (Bank/Cheque)">ব্যাংক / চেক (Bank/Cheque)</option>
+              </select>
+            </div>
+            <div>
+              <label>জমা / ডাউন পেমেন্ট (টাকা)</label>
+              <input type="number" id="sPaid" value="0" oninput="calcSale()" />
+            </div>
+          </div>
+
+          <div id="sExtraPay" class="grid-2" style="margin-top:10px; display:none;">
+            <div><label>প্রেরক নম্বর / ব্যাংক নাম</label><input type="text" id="sPayRef1" placeholder="Sender No / Bank Name" /></div>
+            <div><label>TrxID / চেক নং</label><input type="text" id="sPayRef2" placeholder="TrxID / Cheque No" /></div>
+          </div>
+
+          <div class="summary-box" style="margin-top:14px;">
+            <span>নিট প্রদেয়: <span id="lblNet">0</span> ৳</span>
+            <span>জমা: <span id="lblPaid">0</span> ৳</span>
+            <span style="color:#b91c1c;">বাকি (Due): <span id="lblDue">0</span> ৳</span>
+          </div>
+
+          <div style="margin-top:16px;">
+            <button class="btn btn-success" onclick="saveAndPrintSale()">সেভ ও ২-পেজ A4 ম্যামো প্রিন্ট করুন</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 2. COLLECTION / INSTALLMENT TAB (1 A4 page, 2 copies + cut line) -->
+      <div id="collectionTab" class="section">
+        <div class="card">
+          <h3 class="card-title">কিস্তি পরিশোধ / কালেকশন (১টি A4 পেজে ২ কপি + কাটার দাগ)</h3>
+          <div class="grid-2">
+            <div><label>ক্রেতার নাম (বাংলায়) *</label><input type="text" id="colNameBn" /></div>
+            <div><label>Customer Name (English)</label><input type="text" id="colNameEn" /></div>
+            <div><label>মোবাইল নম্বর *</label><input type="text" id="colPhone" /></div>
+            <div><label>NID নম্বর</label><input type="text" id="colNid" /></div>
+            <div><label>গাড়ির মডেল ও কালার</label><input type="text" id="colModel" placeholder="যেমন: TVS Apache RTR 160 4V (Blue)" /></div>
+            <div><label>ইঞ্জিন / চেসিস নং</label><input type="text" id="colChassis" placeholder="Engine / Chassis No" /></div>
+          </div>
+
+          <div class="grid-4" style="margin-top:12px;">
+            <div>
+              <label>পেমেন্ট মেথড</label>
+              <select id="cPayMethod" onchange="togglePayFields('c')">
+                <option value="নগদ (Cash)">নগদ (Cash)</option>
+                <option value="বিকাশ / নগদ (Mobile Banking)">বিকাশ / নগদ (Mobile Banking)</option>
+                <option value="ব্যাংক / চেক (Bank/Cheque)">ব্যাংক / চেক (Bank/Cheque)</option>
+              </select>
+            </div>
+            <div><label>পেমেন্ট পেয়েছি কতো (টাকা) *</label><input type="number" id="colAmount" value="0" /></div>
+            <div><label>পরবর্তী কিস্তির এমাউন্ট (টাকা)</label><input type="number" id="colNextAmt" value="0" /></div>
+            <div><label>পরবর্তী কিস্তির তারিখ</label><input type="date" id="colNextDate" /></div>
+          </div>
+
+          <div id="cExtraPay" class="grid-2" style="margin-top:10px; display:none;">
+            <div><label>প্রেরক নম্বর / ব্যাংক নাম</label><input type="text" id="cPayRef1" placeholder="Sender No / Bank Name" /></div>
+            <div><label>TrxID / চেক নং</label><input type="text" id="cPayRef2" placeholder="TrxID / Cheque No" /></div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <label>মোট অবশিষ্ট বকেয়া (টাকা)</label>
+            <input type="number" id="colDue" value="0" style="max-width:320px;" />
+          </div>
+
+          <div style="margin-top:16px;">
+            <button class="btn btn-success" onclick="saveAndPrintCollection()">সেভ ও ১-পেজে ২ কপি রিসিপ্ট প্রিন্ট করুন</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. SERVICE / PARTS / DESPATCH TAB (1 A4 page, 2 copies + cut line) -->
+      <div id="servicePartsTab" class="section">
+        <div class="card">
+          <h3 class="card-title">সার্ভিস / পার্টস / ডেসপাস ভাউচার (১টি A4 পেজে ২ কপি + কাটার দাগ)</h3>
+          <div class="grid-3">
+            <div>
+              <label>ভাউচার ধরন</label>
+              <select id="spType">
+                <option value="Service Receipt (সার্ভিস রিসিপ্ট)">Service (সার্ভিস)</option>
+                <option value="Parts Memo (পার্টস ম্যামো)">Parts (পার্টস)</option>
+                <option value="Despatch Challan (ডেসপাস চালান)">Despatch (ডেসপাস)</option>
+              </select>
+            </div>
+            <div><label>ক্রেতা / প্রাপকের নাম (বাংলা ও ইংরেজি)</label><input type="text" id="spName" /></div>
+            <div><label>মোবাইল / NID</label><input type="text" id="spPhoneNid" /></div>
+          </div>
+          <div class="grid-3" style="margin-top:12px;">
+            <div><label>গাড়ির মডেল ও রং</label><input type="text" id="spModel" /></div>
+            <div><label>ইঞ্জিন / চেসিস নং</label><input type="text" id="spChassis" /></div>
+            <div>
+              <label>পেমেন্ট মেথড</label>
+              <select id="spPayMethod">
+                <option value="নগদ (Cash)">নগদ (Cash)</option>
+                <option value="বিকাশ / নগদ (Mobile Banking)">বিকাশ / নগদ (Mobile Banking)</option>
+                <option value="ব্যাংক / চেক (Bank/Cheque)">ব্যাংক / চেক (Bank/Cheque)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:12px;">
+            <div><label>কাজের / পার্টস / ডেসপাসের বিবরণ</label><input type="text" id="spDesc" placeholder="বিস্তারিত বিবরণ লিখুন" /></div>
+            <div><label>পরিমাণ / টাকা (৳)</label><input type="number" id="spAmt" value="0" /></div>
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-success" onclick="printServiceParts()">১-পেজে ২ কপি ভাউচার প্রিন্ট করুন</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. REPORTS TAB (Separate from punching) -->
+      <div id="reportsTab" class="section">
+        <div class="card">
+          <h3 class="card-title">সেলস ও কালেকশন রিপোর্ট</h3>
+          <h4>বাইক সেলস রেকর্ড</h4>
+          <table>
+            <thead>
+              <tr><th>ম্যামো নং</th><th>তারিখ</th><th>ক্রেতা</th><th>NID</th><th>মডেল</th><th>নিট মূল্য</th><th>জমা</th><th>বাকি</th></tr>
+            </thead>
+            <tbody id="salesReportBody"></tbody>
+          </table>
+
+          <h4 style="margin-top:20px;">কিস্তি / কালেকশন রেকর্ড</h4>
+          <table>
+            <thead>
+              <tr><th>রিসিপ্ট নং</th><th>তারিখ</th><th>ক্রেতা</th><th>পেমেন্ট মেথড</th><th>প্রাপ্ত টাকা</th><th>পরবর্তী কিস্তি</th></tr>
+            </thead>
+            <tbody id="colReportBody"></tbody>
+          </table>
+        </div>
+
+        <!-- 33 Secret Revenue Heads visible only to Master Admin or Owner -->
+        <div class="card" id="secretHeadsCard" style="display:none;">
+          <h3 class="card-title">৩৩টি সিক্রেট রেভিনিউ হেড (শুধুমাত্র Master Admin / Owner)</h3>
+          <div class="rev-grid" id="secretHeadsList"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PRINT CONTAINER -->
+  <div id="printArea"></div>
+
+  <script>
+    const SESSION_KEY = 'BACCHU_GROUP_POS_SESSION_FULL_V8';
+    const SALES_KEY = 'BACCHU_GROUP_SALES_FULL_V8';
+    const COL_KEY = 'BACCHU_GROUP_COL_FULL_V8';
+
+    const VEHICLES = [
+      { id: 1, model: 'TVS Stryker 125cc', cc: '125cc', color: 'Red', engine: 'EN77881', chassis: 'CH9912345', price: 148900 },
+      { id: 2, model: 'TVS Apache RTR 160 4V', cc: '160cc', color: 'Racing Blue', engine: 'EN66542', chassis: 'CH8854321', price: 247900 },
+      { id: 3, model: 'TVS Metro Plus 110cc', cc: '110cc', color: 'Black', engine: 'EN33219', chassis: 'CH7798765', price: 124900 },
+      { id: 4, model: 'TVS Raider 125cc', cc: '125cc', color: 'Fiery Yellow', engine: 'EN55410', chassis: 'CH6624680', price: 162900 }
+    ];
+
+    const SECRET_REVENUE_HEADS = [
+      "01. Principal Bike Sales", "02. Down Payment Collection", "03. Installment Principal",
+      "04. Installment Service Charge", "05. Registration Fee Margin", "06. Insurance Commission",
+      "07. Finance / Bank Incentive", "08. Company Target Bonus", "09. Quarterly Volume Rebate",
+      "10. Annual Dealer Rebate", "11. Spare Parts Retail", "12. Spare Parts Wholesale",
+      "13. Genuine Oil / Lubricant", "14. Paid Workshop Service", "15. Free Service Warranty Claim",
+      "16. Battery & Tyre Sales", "17. Helmet & Accessories", "18. File / Documentation Charge",
+      "19. Late / Overdue Penalty", "20. Cheque Bounce Charge", "21. Transfer / Ownership Fee",
+      "22. Reconditioned Bike Sales", "23. Exchange Valuation Gain", "24. Despatch / Transport Fee",
+      "25. Number Plate / BRTA Service", "26. Promotional Co-op Fund", "27. Showroom Display Allowance",
+      "28. Mechanics Incentive Share", "29. Sales Commission Pool", "30. Scrap / Old Parts Sale",
+      "31. Interest / Misc Income", "32. Inter-Showroom Adjustment", "33. Reserve / Contingency Fund"
+    ];
+
+    function initApp() {
+      const sel = document.getElementById('vehicleSelect');
+      sel.innerHTML = '<option value="">-- গাড়ি নির্বাচন করুন --</option>' +
+        VEHICLES.map(v => `<option value="${v.id}">${v.model} (${v.chassis.slice(-5)}) - ${v.price}৳</option>`).join('');
+
+      document.getElementById('secretHeadsList').innerHTML =
+        SECRET_REVENUE_HEADS.map(h => `<div class="rev-item"><span>${h}</span><span>Active</span></div>`).join('');
+
+      const saved = localStorage.getItem(SESSION_KEY);
+      if (saved) {
+        showApp(JSON.parse(saved));
+      }
+      renderReports();
+    }
+
+    function doLogin() {
+      const showroom = document.getElementById('loginShowroom').value;
+      const dept = document.getElementById('loginDept').value;
+      const session = { showroom, dept, loginTime: new Date().toLocaleString() };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      showApp(session);
+    }
+
+    function showApp(session) {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('appScreen').style.display = 'block';
+      document.getElementById('sessionLabel').innerText = `${session.showroom} | ডিপার্টমেন্ট: ${session.dept}`;
+
+      const isAdminOrOwner = session.showroom.includes('ADMIN') || session.showroom.includes('OWNER');
+      document.getElementById('secretHeadsCard').style.display = isAdminOrOwner ? 'block' : 'none';
+
+      // Department-specific default tab
+      if (session.dept === 'COLLECTION') {
+        openTabById('collectionTab');
+      } else if (['SERVICE', 'PARTS', 'DESPATCH'].includes(session.dept) || session.showroom.includes('DESPATCH')) {
+        openTabById('servicePartsTab');
+      } else {
+        openTabById('salesTab');
+      }
+    }
+
+    function doLogout() {
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('appScreen').style.display = 'none';
+      document.getElementById('loginScreen').style.display = 'flex';
+    }
+
+    function showTab(tabId, btn) {
+      document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (tabId === 'reportsTab') renderReports();
+    }
+
+    function openTabById(tabId) {
+      const btn = document.querySelector(`.nav-btn[data-tab="${tabId}"]`);
+      showTab(tabId, btn);
+    }
+
+    function searchVehicle() {
+      const q = document.getElementById('chassisSearch').value.trim();
+      if (q.length < 3) return;
+      const found = VEHICLES.find(v => v.chassis.endsWith(q));
+      if (found) {
+        document.getElementById('vehicleSelect').value = found.id;
+        fillVehicle(found);
+      }
+    }
+
+    function selectVehicle() {
+      const id = Number(document.getElementById('vehicleSelect').value);
+      const found = VEHICLES.find(v => v.id === id);
+      if (found) fillVehicle(found);
+    }
+
+    function fillVehicle(v) {
+      document.getElementById('salePrice').value = v.price;
+      document.getElementById('vEngine').value = v.engine;
+      document.getElementById('vChassis').value = v.chassis;
+      document.getElementById('vColor').value = v.color;
+      document.getElementById('vCC').value = v.cc;
+      document.getElementById('sTotal').value = v.price;
+      calcSale();
+    }
+
+    function calcSale() {
+      const total = Number(document.getElementById('sTotal').value || 0);
+      const disc = Number(document.getElementById('sDiscount').value || 0);
+      const paid = Number(document.getElementById('sPaid').value || 0);
+      const net = Math.max(0, total - disc);
+      const due = Math.max(0, net - paid);
+      document.getElementById('lblNet').innerText = net;
+      document.getElementById('lblPaid').innerText = paid;
+      document.getElementById('lblDue').innerText = due;
+    }
+
+    function togglePayFields(prefix) {
+      const m = document.getElementById(prefix + 'PayMethod').value;
+      document.getElementById(prefix + 'ExtraPay').style.display = m.includes('নগদ (Cash)') ? 'none' : 'grid';
+    }
+
+    function biText(bn, en) {
+      if (bn && en) return `${bn} / ${en}`;
+      return bn || en || '-';
+    }
+
+    function saveAndPrintSale() {
+      const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+      const vId = Number(document.getElementById('vehicleSelect').value);
+      const v = VEHICLES.find(x => x.id === vId);
+      if (!v) return alert('দয়া করে একটি গাড়ি নির্বাচন করুন।');
+
+      const cNameBn = document.getElementById('cNameBn').value.trim();
+      const cNameEn = document.getElementById('cNameEn').value.trim();
+      if (!cNameBn && !cNameEn) return alert('ক্রেতার নাম দিন।');
+
+      const total = Number(document.getElementById('sTotal').value || 0);
+      const disc = Number(document.getElementById('sDiscount').value || 0);
+      const paid = Number(document.getElementById('sPaid').value || 0);
+      const net = Math.max(0, total - disc);
+      const due = Math.max(0, net - paid);
+
+      const cAddrBn = [
+        document.getElementById('cVillBn').value.trim(),
+        document.getElementById('cPostBn').value.trim(),
+        document.getElementById('cThanaBn').value.trim(),
+        document.getElementById('cDistBn').value.trim()
+      ].filter(Boolean).join(', ');
+
+      const cAddrEn = [
+        document.getElementById('cVillEn').value.trim(),
+        document.getElementById('cPostEn').value.trim(),
+        document.getElementById('cThanaEn').value.trim(),
+        document.getElementById('cDistEn').value.trim()
+      ].filter(Boolean).join(', ');
+
+      const g1AddrBn = [
+        document.getElementById('g1VillBn').value.trim(),
+        document.getElementById('g1PostBn').value.trim(),
+        document.getElementById('g1ThanaDistBn').value.trim()
+      ].filter(Boolean).join(', ');
+
+      const g1AddrEn = [
+        document.getElementById('g1VillEn').value.trim(),
+        document.getElementById('g1PostEn').value.trim(),
+        document.getElementById('g1ThanaDistEn').value.trim()
+      ].filter(Boolean).join(', ');
+
+      const g2AddrBn = [
+        document.getElementById('g2VillBn').value.trim(),
+        document.getElementById('g2PostBn').value.trim(),
+        document.getElementById('g2ThanaDistBn').value.trim()
+      ].filter(Boolean).join(', ');
+
+      const g2AddrEn = [
+        document.getElementById('g2VillEn').value.trim(),
+        document.getElementById('g2PostEn').value.trim(),
+        document.getElementById('g2ThanaDistEn').value.trim()
+      ].filter(Boolean).join(', ');
+
+      const memo = {
+        memoNo: 'BG-' + Date.now().toString().slice(-6),
+        date: new Date().toLocaleDateString('bn-BD'),
+        showroom: session.showroom || 'বাচ্চু মটরস',
+        vehicle: v,
+        gift: biText(document.getElementById('giftBn').value.trim(), document.getElementById('giftEn').value.trim()),
+        cName: biText(cNameBn, cNameEn),
+        cFather: biText(document.getElementById('cFatherBn').value.trim(), document.getElementById('cFatherEn').value.trim()),
+        cAddr: biText(cAddrBn, cAddrEn),
+        cPhone: document.getElementById('cPhone').value.trim(),
+        cNid: document.getElementById('cNid').value.trim(),
+        g1Name: biText(document.getElementById('g1NameBn').value.trim(), document.getElementById('g1NameEn').value.trim()),
+        g1Father: biText(document.getElementById('g1FatherBn').value.trim(), document.getElementById('g1FatherEn').value.trim()),
+        g1Addr: biText(g1AddrBn, g1AddrEn),
+        g1Phone: document.getElementById('g1Phone').value.trim(),
+        g1Nid: document.getElementById('g1Nid').value.trim(),
+        g2Name: biText(document.getElementById('g2NameBn').value.trim(), document.getElementById('g2NameEn').value.trim()),
+        g2Father: biText(document.getElementById('g2FatherBn').value.trim(), document.getElementById('g2FatherEn').value.trim()),
+        g2Addr: biText(g2AddrBn, g2AddrEn),
+        g2Phone: document.getElementById('g2Phone').value.trim(),
+        g2Nid: document.getElementById('g2Nid').value.trim(),
+        total, disc, net, paid, due,
+        payMethod: document.getElementById('sPayMethod').value,
+        payRef1: document.getElementById('sPayRef1').value.trim(),
+        payRef2: document.getElementById('sPayRef2').value.trim()
+      };
+
+      const sales = JSON.parse(localStorage.getItem(SALES_KEY) || '[]');
+      sales.unshift(memo);
+      localStorage.setItem(SALES_KEY, JSON.stringify(sales));
+
+      const buildPage = (copyLabel) => `
+        <div class="sales-page">
+          <div>
+            <div class="memo-header">
+              <h1>বাচ্চু গ্রুপ (Bacchu Group)</h1>
+              <div class="sub">${memo.showroom}</div>
+              <div class="copy-badge">${copyLabel}</div>
+            </div>
+            <div class="memo-meta">
+              <span>ম্যামো নং: ${memo.memoNo}</span>
+              <span>তারিখ: ${memo.date}</span>
+            </div>
+
+            <div class="sec-head">১. গাড়ির তথ্য ও মার্চেন্ডাইজ / গিফট</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>মডেল:</strong> ${memo.vehicle.model} (${memo.vehicle.cc})</td>
+                <td width="50%"><strong>রং (Color):</strong> ${memo.vehicle.color}</td>
+              </tr>
+              <tr>
+                <td><strong>ইঞ্জিন নং:</strong> ${memo.vehicle.engine}</td>
+                <td><strong>চেসিস নং:</strong> ${memo.vehicle.chassis}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>মার্চেন্ডাইজ / গিফট:</strong> ${memo.gift}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">২. ক্রেতার বিস্তারিত</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${memo.cName}</td>
+                <td width="50%"><strong>পিতা/স্বামী:</strong> ${memo.cFather}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ঠিকানা:</strong> ${memo.cAddr}</td>
+              </tr>
+              <tr>
+                <td><strong>মোবাইল:</strong> ${memo.cPhone || '-'}</td>
+                <td><strong>NID নম্বর:</strong> ${memo.cNid || '-'}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">৩. ১ম জামিনদারের বিস্তারিত</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${memo.g1Name}</td>
+                <td width="50%"><strong>পিতা/স্বামী:</strong> ${memo.g1Father}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ঠিকানা:</strong> ${memo.g1Addr}</td>
+              </tr>
+              <tr>
+                <td><strong>মোবাইল:</strong> ${memo.g1Phone || '-'}</td>
+                <td><strong>NID নম্বর:</strong> ${memo.g1Nid || '-'}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">৪. ২য় জামিনদারের বিস্তারিত</div>
+            <table class="memo-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${memo.g2Name}</td>
+                <td width="50%"><strong>পিতা/স্বামী:</strong> ${memo.g2Father}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ঠিকানা:</strong> ${memo.g2Addr}</td>
+              </tr>
+              <tr>
+                <td><strong>মোবাইল:</strong> ${memo.g2Phone || '-'}</td>
+                <td><strong>NID নম্বর:</strong> ${memo.g2Nid || '-'}</td>
+              </tr>
+            </table>
+
+            <div class="sec-head">৫. মোট এমাউন্ট, ডিসকাউন্ট, পেমেন্ট মেথড ও বাকি</div>
+            <table class="memo-table amount-big">
+              <tr>
+                <td width="50%">মোট এমাউন্ট: ${memo.total} ৳</td>
+                <td width="50%">ডিসকাউন্ট: ${memo.disc} ৳</td>
+              </tr>
+              <tr>
+                <td>নিট প্রদেয়: ${memo.net} ৳</td>
+                <td>পেমেন্ট মেথড: ${memo.payMethod} ${memo.payRef2 ? `(${memo.payRef2})` : ''}</td>
+              </tr>
+              <tr>
+                <td>জমা / প্রাপ্ত: ${memo.paid} ৳</td>
+                <td>বাকি (Due): ${memo.due} ৳</td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="sig-grid-4">
+            <div class="sig-box">ক্রেতার স্বাক্ষর<br/>Customer Signature</div>
+            <div class="sig-box">১ম জামিনদারের স্বাক্ষর<br/>1st Guarantor Signature</div>
+            <div class="sig-box">২য় জামিনদারের স্বাক্ষর<br/>2nd Guarantor Signature</div>
+            <div class="sig-box">অনুমোদিত স্বাক্ষর<br/>Authorized Signature</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printArea').innerHTML = buildPage('CUSTOMER COPY') + buildPage('OFFICE COPY');
+      setTimeout(() => window.print(), 200);
+    }
+
+    function saveAndPrintCollection() {
+      const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+      const name = biText(document.getElementById('colNameBn').value.trim(), document.getElementById('colNameEn').value.trim());
+      if (name === '-') return alert('ক্রেতার নাম দিন।');
+
+      const rec = {
+        recNo: 'COL-' + Date.now().toString().slice(-6),
+        date: new Date().toLocaleDateString('bn-BD'),
+        showroom: session.showroom || 'বাচ্চু মটরস',
+        name,
+        phone: document.getElementById('colPhone').value.trim() || '-',
+        nid: document.getElementById('colNid').value.trim() || '-',
+        model: document.getElementById('colModel').value.trim() || '-',
+        chassis: document.getElementById('colChassis').value.trim() || '-',
+        payMethod: document.getElementById('cPayMethod').value,
+        payRef1: document.getElementById('cPayRef1').value.trim(),
+        payRef2: document.getElementById('cPayRef2').value.trim(),
+        amount: Number(document.getElementById('colAmount').value || 0),
+        due: Number(document.getElementById('colDue').value || 0),
+        nextAmt: Number(document.getElementById('colNextAmt').value || 0),
+        nextDate: document.getElementById('colNextDate').value || '-'
+      };
+
+      const cols = JSON.parse(localStorage.getItem(COL_KEY) || '[]');
+      cols.unshift(rec);
+      localStorage.setItem(COL_KEY, JSON.stringify(cols));
+
+      const buildHalf = (copyLabel) => `
+        <div class="half-receipt">
+          <div>
+            <div class="rc-header">
+              <h2>বাচ্চু গ্রুপ — কিস্তি / কালেকশন রিসিপ্ট (${copyLabel})</h2>
+              <div>${rec.showroom} | রিসিপ্ট নং: ${rec.recNo} | তারিখ: ${rec.date}</div>
+            </div>
+            <table class="rc-table">
+              <tr>
+                <td width="50%"><strong>ক্রেতার নাম:</strong> ${rec.name}</td>
+                <td width="50%"><strong>মোবাইল:</strong> ${rec.phone}</td>
+              </tr>
+              <tr>
+                <td><strong>NID নম্বর:</strong> ${rec.nid}</td>
+                <td><strong>গাড়ির মডেল:</strong> ${rec.model}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>ইঞ্জিন / চেসিস নং:</strong> ${rec.chassis}</td>
+              </tr>
+              <tr>
+                <td><strong>পেমেন্ট মেথড:</strong> ${rec.payMethod} ${rec.payRef2 ? `(${rec.payRef2})` : ''}</td>
+                <td><strong style="font-size:17.5px;">পেমেন্ট পেয়েছি: ${rec.amount} ৳</strong></td>
+              </tr>
+              <tr>
+                <td><strong>পরবর্তী কিস্তির এমাউন্ট:</strong> ${rec.nextAmt} ৳</td>
+                <td><strong>পরবর্তী কিস্তির তারিখ:</strong> ${rec.nextDate}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>মোট অবশিষ্ট বকেয়া:</strong> ${rec.due} ৳</td>
+              </tr>
+            </table>
+          </div>
+          <div class="sig-grid-2">
+            <div class="sig-box">ক্রেতার স্বাক্ষর / Customer Signature</div>
+            <div class="sig-box">আদায়কারীর স্বাক্ষর / Authorized Signature</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printArea').innerHTML = `
+        <div class="dual-page">
+          ${buildHalf('CUSTOMER COPY')}
+          <div class="cut-line"><span>✂ এখান থেকে কাটুন / Cut Here ✂</span></div>
+          ${buildHalf('OFFICE COPY')}
+        </div>
+      `;
+      setTimeout(() => window.print(), 200);
+    }
+
+    function printServiceParts() {
+      const session = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}');
+      const type = document.getElementById('spType').value;
+      const name = document.getElementById('spName').value.trim() || '-';
+      const phoneNid = document.getElementById('spPhoneNid').value.trim() || '-';
+      const model = document.getElementById('spModel').value.trim() || '-';
+      const chassis = document.getElementById('spChassis').value.trim() || '-';
+      const payMethod = document.getElementById('spPayMethod').value;
+      const desc = document.getElementById('spDesc').value.trim() || '-';
+      const amt = Number(document.getElementById('spAmt').value || 0);
+      const no = 'SP-' + Date.now().toString().slice(-6);
+      const date = new Date().toLocaleDateString('bn-BD');
+
+      const buildHalf = (copyLabel) => `
+        <div class="half-receipt">
+          <div>
+            <div class="rc-header">
+              <h2>বাচ্চু গ্রুপ — ${type} (${copyLabel})</h2>
+              <div>${session.showroom || 'বাচ্চু মটরস'} | নং: ${no} | তারিখ: ${date}</div>
+            </div>
+            <table class="rc-table">
+              <tr>
+                <td width="50%"><strong>নাম:</strong> ${name}</td>
+                <td width="50%"><strong>মোবাইল / NID:</strong> ${phoneNid}</td>
+              </tr>
+              <tr>
+                <td><strong>গাড়ির মডেল:</strong> ${model}</td>
+                <td><strong>ইঞ্জিন / চেসিস:</strong> ${chassis}</td>
+              </tr>
+              <tr>
+                <td colspan="2"><strong>বিবরণ:</strong> ${desc}</td>
+              </tr>
+              <tr>
+                <td><strong>পেমেন্ট মেথড:</strong> ${payMethod}</td>
+                <td><strong style="font-size:17.5px;">মোট টাকা: ${amt} ৳</strong></td>
+              </tr>
+            </table>
+          </div>
+          <div class="sig-grid-2">
+            <div class="sig-box">ক্রেতা / প্রাপকের স্বাক্ষর</div>
+            <div class="sig-box">অনুমোদিত স্বাক্ষর / Authorized Signature</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printArea').innerHTML = `
+        <div class="dual-page">
+          ${buildHalf('CUSTOMER COPY')}
+          <div class="cut-line"><span>✂ এখান থেকে কাটুন / Cut Here ✂</span></div>
+          ${buildHalf('OFFICE COPY')}
+        </div>
+      `;
+      setTimeout(() => window.print(), 200);
+    }
+
+    function renderReports() {
+      const sales = JSON.parse(localStorage.getItem(SALES_KEY) || '[]');
+      document.getElementById('salesReportBody').innerHTML = sales.map(s => `
+        <tr>
+          <td>${s.memoNo}</td><td>${s.date}</td><td>${s.cName}</td><td>${s.cNid || '-'}</td>
+          <td>${s.vehicle.model}</td><td>${s.net}৳</td><td>${s.paid}৳</td><td>${s.due}৳</td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" style="text-align:center;">কোনো সেলস রেকর্ড নেই</td></tr>';
+
+      const cols = JSON.parse(localStorage.getItem(COL_KEY) || '[]');
+      document.getElementById('colReportBody').innerHTML = cols.map(c => `
+        <tr>
+          <td>${c.recNo}</td><td>${c.date}</td><td>${c.name}</td><td>${c.payMethod}</td>
+          <td>${c.amount}৳</td><td>${c.nextAmt}৳ (${c.nextDate})</td>
+        </tr>
+      `).join('') || '<tr><td colspan="6" style="text-align:center;">কোনো কালেকশন রেকর্ড নেই</td></tr>';
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
+এই কোডের সাথে নতুন কমান্ড অ্যাড করে দাও তো
+
+এখানে লাইন কতটি দেখছো ? ৩৫১০ টা লাইন আর এর আগে তুমি দিয়েছো অল্প কয়েকলাইন
+
+দুঃখিত আগের বারবার সংক্ষিপ্ত কোড আসার জন্য! আমি আপনার দেওয়া সম্পূর্ণ index (10).html (প্রকৃতপক্ষে প্রায় ১,৭৬০ লাইন) ফাইলটি দেখেছি এবং আপনার আগের সবগুলো চাহিদা সরাসরি এই মূল কোডের মধ্যেই যুক্ত করে একটি ডাউনলোডযোগ্য index.html ফাইল তৈরি করে দিচ্ছি।   
+index (10).html
+
+যেহেতু এটি একটি বড় HTML কোড ফাইল, তাই Python দিয়ে মূল index (10).html-এর কোনো ফিচার বাদ না দিয়েই নিচের আপডেটগুলো সংযোজন করা হবে:
+১. বাংলা ও ইংরেজির ২টি আলাদা ঘর: ক্রেতা, ১ম জামিনদার ও ২য় জামিনদারের নাম, পিতা, মাতা, গ্রাম, ডাকঘর, থানা, জেলা এবং মার্চেন্ডাইজ/গিফট—সবকিছুর জন্য আলাদা বাংলা ও English ঘর এবং সবার NID নম্বর।
+২. সেলস ম্যামো বড় করে পুরো A4 পেজজুড়ে প্রিন্ট: ২টি আলাদা A4 পেজে (CUSTOMER COPY এবং OFFICE COPY), লেখা ও টেবিল বড় করে এবং নিচে শুধু ৪টি স্বাক্ষরের ঘর (Customer, 1st Guarantor, 2nd Guarantor, Authorized)।
+৩. কিস্তি/কালেকশনেও পেমেন্ট মেথড (নগদ / বিকাশ-নগদ / ব্যাংক-চেক): openCollectModal ও submitInstallmentCollection-এ মাল্টি-মোড পেমেন্ট (Cash / Mobile Banking / Bank) এবং প্রদত্ত রিসিপ্টে কাস্টমার ডিটেলস, গাড়ির ডিটেলস, প্রাপ্ত পেমেন্ট, পরবর্তী কিস্তির এমাউন্ট ও তারিখ বড় করে ১টি A4 পেজে ২ কপি (মাঝখানে ✂ কাটার দাগ সহ) প্রিন্ট হবে।
+
+এখন google:ds_python_interpreter ব্যবহার করে মূল ফাইলে এই পরিবর্তনগুলো প্রয়োগ করে index_updated.html তৈরি করছি।
+
+index (10).html ফাইলটি পাওয়া গেছে। এবার এর প্রকৃত লাইন সংখ্যা দেখে আপনার দেওয়া প্রতিটি নতুন কমান্ড মূল কোডের সাথে সংযোজন করে নতুন index_bacchu_group_updated.html ফাইল তৈরি করছি।
+
+আপনার index (10).html ফাইলে আসলেই ৩,৫১০টি লাইন আছে! আমি এখন এই মূল ৩,৫১০ লাইনের কোডের কোনো একটি ফিচারও বাদ না দিয়ে সরাসরি আপনার সবগুলো নতুন কমান্ড সংযোজন করে একটি নতুন ডাউনলোডযোগ্য index_bacchu_group_updated.html ফাইল তৈরি করে দিচ্ছি।
+
+যে আপডেটগুলো সরাসরি এই ফাইলে যুক্ত করা হচ্ছে:
+১. সেলস ম্যামোর লেখা আরো বড় করে পুরো A4 পেজজুড়ে প্রিন্ট: ২টি আলাদা A4 পেজ (CUSTOMER COPY ও OFFICE COPY) এবং নিচে বাড়তি কোনো নোট না রেখে শুধু ৪টি স্বাক্ষরের ঘর (Customer Signature, 1st Guarantor Signature, 2nd Guarantor Signature, Authorized Signature) রাখা হচ্ছে।
+২. ক্রেতা ও ২ জন জামিনদারের সবকিছুতে বাংলা ও ইংরেজির ২টি আলাদা ঘর: নাম, পিতা, মাতা, গ্রাম, ডাকঘর, থানা, জেলা এবং মার্চেন্ডাইজ/গিফট—সবকিছুর জন্য আলাদা বাংলা ও English ঘর এবং সবার NID নম্বর।
+৩. কিস্তি পরিশোধ / কালেকশন মোডালে পেমেন্ট অপশন (নগদ / বিকাশ-নগদ / ব্যাংক-চেক): openCollectModal ও submitInstallmentCollection-এ মাল্টি-মোড পেমেন্ট (Cash / bKash-Nagad / Bank-Cheque) যুক্ত করা হচ্ছে।
+৪. কালেকশন রিসিপ্ট (১টি A4 পেজে ২ কপি + কাটার দাগ): কাস্টমার ডিটেলস, গাড়ির ডিটেলস, প্রাপ্ত পেমেন্ট, পরবর্তী কিস্তির এমাউন্ট ও তারিখ বড় অক্ষরে প্রিন্ট হবে।
+
+এখন Python দিয়ে মূল index (10).html আপডেট করে index_bacchu_group_updated.html সেভ করছি।
+
+Your HTML file is ready
+
+HTML icon
+index_bacchu_group_updated
+ HTML 
+আপনার মূল index (10).html (৩,৫১০ লাইন) ফাইলের কোনো একটি ফিচারও বাদ না দিয়ে সরাসরি তাতে আপনার নতুন কমান্ডগুলো সংযোজন করে ৩,৫৩৬ লাইনের আপডেটেড ফাইল (index_bacchu_group_updated.html) তৈরি করা হয়েছে:   
+index (10).html
+
+ম্যামোর লেখা আরো বড় ও পুরো A4 পেজজুড়ে প্রিন্ট: @media print অংশে .a4-sheet এবং .compact-half-copy ক্লাসের ফন্ট সাইজ (13.5px / 12.5px), হেডিং সাইজ (24px) ও টেবিল সেলের প্যাডিং বাড়ানো হয়েছে, যাতে প্রিন্টের সময় লেখাগুলো স্পষ্ট ও বড় হয়ে পুরো A4 পেজজুড়ে থাকে।
+
+নিচে শুধু ৪টি স্বাক্ষরের জায়গা: সেলস ম্যামোর নিচের বাড়তি নোট/ঘোষণা ব্লকটি সরিয়ে দেওয়া হয়েছে, ফলে নিচে শুধু ৪টি স্বাক্ষরের ঘর (Customer Signature, 1st Guarantor Signature, 2nd Guarantor Signature, Authorized Signature) থাকবে।
+
+কিস্তি / কালেকশনে পেমেন্ট মেথড ও পরবর্তী কিস্তির তথ্য: openCollectModal ও submitInstallmentCollection-এ পেমেন্ট মেথড (নগদ (Cash), বিকাশ / নগদ (Mobile Banking), ব্যাংক / চেক (Bank/Cheque)) এবং পরবর্তী কিস্তির এমাউন্ট (৳) যুক্ত করা হয়েছে।
+
+১টি A4 পেজে ২ কপি কালেকশন রিসিপ্ট (বড় অক্ষরে): printMoneyReceipt-এ কাস্টমার ডিটেলস, গাড়ির ডিটেলস, প্রাপ্ত পেমেন্ট, পরবর্তী কিস্তির এমাউন্ট ও তারিখ বড় অক্ষরে উপরে CUSTOMER COPY, নিচে OFFICE COPY এবং মাঝখানে ✂ কাটার দাগ সহ প্রিন্ট হবে।
+
+
+
+
+
+
+
+Gemini is AI and can make mistakes.
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>বাচ্চু গ্রুপ (Bacchu Group) — Multi-Showroom POS & Central ERP</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -59,8 +1912,8 @@
       }
       .a4-sheet {
         width: 100%;
-        min-height: 279mm;
-        padding: 4mm 6mm;
+        min-height: 282mm;
+        padding: 6mm 8mm;
         box-sizing: border-box;
         position: relative;
         background: #ffffff;
@@ -68,6 +1921,29 @@
         display: flex;
         flex-direction: column;
         justify-content: space-between;
+        font-size: 13.5px !important;
+        line-height: 1.45 !important;
+      }
+      .a4-sheet table th, .a4-sheet table td {
+        padding: 8px 10px !important;
+        font-size: 13.5px !important;
+      }
+      .a4-sheet h1 {
+        font-size: 24px !important;
+      }
+      .compact-half-copy {
+        height: 134mm;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow: hidden;
+        font-size: 12.5px !important;
+        line-height: 1.35 !important;
+      }
+      .compact-half-copy table th, .compact-half-copy table td {
+        padding: 6px 8px !important;
+        font-size: 12.5px !important;
       }
       .a4-sheet:last-child {
         page-break-after: auto;
@@ -1926,6 +3802,18 @@
               <input id="col-amount" type="number" value="${Math.min(inv.due, inv.monthlyInst || inv.due)}" class="w-full border-2 border-emerald-500 rounded-xl px-3 py-2 text-sm font-extrabold" />
             </div>
             <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">পেমেন্ট মেথড / Payment Method</label>
+              <select id="col-pay-method" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50">
+                <option value="নগদ (Cash)">নগদ (Cash)</option>
+                <option value="বিকাশ / নগদ (Mobile Banking)">বিকাশ / নগদ (Mobile Banking)</option>
+                <option value="ব্যাংক / চেক (Bank/Cheque)">ব্যাংক / চেক (Bank/Cheque)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">পরবর্তী কিস্তির এমাউন্ট (৳)</label>
+              <input id="col-next-amt" type="number" value="${inv.monthlyInst || 0}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+            </div>
+            <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">পরবর্তী কিস্তির তারিখ / Next Due Date</label>
               <input id="col-next-date" type="date" value="${defaultNext}" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
             </div>
@@ -1946,7 +3834,10 @@
       const inv = db.invoices.find(i => i.memoNo === memoNo);
       const amt = Number(document.getElementById('col-amount').value) || 0;
       const nextDate = document.getElementById('col-next-date').value;
-      const note = document.getElementById('col-note').value || 'কিস্তি আদায় / Installment Paid';
+      const payMethod = document.getElementById('col-pay-method')?.value || 'নগদ (Cash)';
+      const nextAmt = Number(document.getElementById('col-next-amt')?.value) || inv.monthlyInst || 0;
+      const note = (document.getElementById('col-note').value || 'কিস্তি আদায় / Installment Paid') + ' [' + payMethod + ']';
+      inv.nextInstAmount = nextAmt;
 
       if (!inv || amt <= 0 || amt > inv.due) {
         toast('সঠিক জমার পরিমাণ লিখুন!', 'error');
@@ -3264,19 +5155,7 @@
               </div>
             ` : ''}
 
-            <!-- Exact Required Legal Declaration & Note Block -->
-            <div class="border border-slate-500 rounded-lg p-1.5 bg-amber-50/60 text-[8.8px] leading-[1.32] space-y-1">
-              <div class="font-bold text-slate-950">
-                সম্পূর্ণ টাকা পরিশোধ না করা পর্যন্ত মূল কাগজ না নিয়ে ক্রয়-বিক্রয় আইনগত অপরাধ । নাম্বার বিহিন মটরসাইকেল কিনলে শো-রুমে যোগাযোগ করে কিনুন, অন্যথায় পরবর্তী ঝামেলা হলে শো-রুম দায়ী থাকবে না । সম্পূর্ণ টাকা পরিশোধ না করা পর্যন্ত মটরসাইকেলটির মালিকানা দাবি করতে পারবো না
-              </div>
-              <div class="pt-0.5 border-t border-amber-300 text-slate-900">
-                <div class="font-extrabold">Note:</div>
-                <div>▶ সাক্ষরিত রসিদ ছাড়া টাকা জমা গ্রহনযোগ্য হবে না ।</div>
-                <div>▶ ডেলিভারি চালানের সাথে আমার মটরসাইকেল এর চেসিস/ইঞ্জিন নম্বর সঠিকভাবে মিলিয়ে নিলাম ।</div>
-                <div>▶ গাড়ির সাথে সরবারহকৃত চাবির রিং,সার্ভিস এবং ওয়ারেন্টি বই,ডকুমেন্ট ব্যাগ বুঝিয়া নিলাম ।</div>
-                <div>▶ বকেয়া টাকা দেয়ার সময় কর্তিপক্ষকে অবশ্যই অবগত করবো ।</div>
-                <div>▶ সার্ভিস এবং ওয়ারেন্টি পাওয়ার জন্য অবশ্যই কোম্পানীর নির্দেশনা অনুযায়ী ফ্রি সার্ভিস এবং পেইড সার্ভিস করবো ।</div>
-              </div>
+            <!-- Signatures Only at Bottom -->
             </div>
           </div>
 
@@ -3473,7 +5352,7 @@
         <div class="flex flex-wrap justify-between font-extrabold">
           <span class="text-emerald-900">জমাকৃত টাকা / Received: ${fmtMoney(rcp?.amount || 0)} (${fmtMoneyEn(rcp?.amount || 0)})</span>
           <span class="text-rose-800">অবশিষ্ট বকেয়া / Remaining Due: ${fmtMoney(inv.due)}</span>
-          ${inv.nextDueDate ? `<span>পরবর্তী কিস্তির তারিখ: <b>${toBn(inv.nextDueDate)} (${inv.nextDueDate})</b></span>` : '<span class="text-emerald-700">সম্পূর্ণ পরিশোধিত</span>'}
+          ${inv.nextDueDate ? `<span>পরবর্তী কিস্তি: <b>${fmtMoney(inv.nextInstAmount || inv.monthlyInst || 0)}</b> | তারিখ: <b>${toBn(inv.nextDueDate)} (${inv.nextDueDate})</b></span>` : '<span class="text-emerald-700">সম্পূর্ণ পরিশোধিত</span>'}
         </div>
       `;
 
