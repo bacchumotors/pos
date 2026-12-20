@@ -4301,5 +4301,111 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   if (typeof renderApp === 'function') renderApp();
 })();
 </script>
+  <script>
+(function () {
+  function getShowroomLabel(srId) {
+    const map = { 'BM-01': 'BM-01 (মাদারীপুর)', 'AN-02': 'AN-02 (আন-নূর)', 'SW-03': 'SW-03 (শরীয়তপুর)' };
+    return map[srId] || srId || '-';
+  }
+
+  function findAllMatchesForChassis(raw) {
+    const q = String(raw || '').trim().toUpperCase();
+    if (q.length < 4) return [];
+    return (db.invoices || []).filter(inv => {
+      const hdr = [inv.memoNo, inv.chassis, inv.engine, inv.bikeChassis]
+        .some(v => String(v || '').toUpperCase().includes(q));
+      const items = (inv.items || []).some(it =>
+        String(it.chassis || '').toUpperCase().includes(q) ||
+        String(it.engine || '').toUpperCase().includes(q)
+      );
+      return hdr || items;
+    });
+  }
+
+  function buildDueBannerHtml(raw) {
+    const matches = findAllMatchesForChassis(raw);
+    if (!matches.length) return '';
+
+    const totalDue = matches.reduce((s, i) => s + (Number(i.due) || 0), 0);
+    const instInv = matches.find(i => i.saleType === 'Installment' || Number(i.due) > 0) || matches[0];
+    const lastRec = instInv.receipts?.length ? instInv.receipts[instInv.receipts.length - 1] : null;
+    const hasDue = totalDue > 0;
+
+    return `
+      <div class="mt-2 p-3 rounded-xl border-2 ${hasDue ? 'border-rose-500 bg-rose-50' : 'border-emerald-400 bg-emerald-50'} text-xs space-y-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-extrabold ${hasDue ? 'text-rose-950' : 'text-emerald-950'}">
+            ${hasDue ? '⚠️ এই বাইকের পেমেন্ট ডিউ আছে!' : '✓ এই বাইকের কোনো বকেয়া ডিউ নেই'}
+          </span>
+          <span class="px-2 py-0.5 rounded-full font-bold text-white ${hasDue ? 'bg-rose-600' : 'bg-emerald-600'}">
+            মোট বাকি: ${fmtMoney(totalDue)}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2 rounded-lg border">
+          <div><span class="text-[10px] text-slate-500 block">লাস্ট কিস্তি</span><b>${lastRec ? `${toBn(lastRec.date)} (${fmtMoney(lastRec.amount)})` : '-'}</b></div>
+          <div><span class="text-[10px] text-slate-500 block">পরবর্তী কিস্তি</span><b>${hasDue ? fmtMoney(instInv.monthlyInst || 0) : '৳ ০'}</b></div>
+          <div><span class="text-[10px] text-slate-500 block">পরবর্তী ডেট</span><b>${hasDue ? toBn(instInv.nextDueDate || '-') : 'নেই'}</b></div>
+          <div><span class="text-[10px] text-slate-500 block">মোট ম্যামো</span><b>${toBn(matches.length)} টি</b></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindAutoDueOnBillingInputs() {
+    const inputs = Array.from(document.querySelectorAll('input')).filter(inp => {
+      const id = (inp.id || '').toLowerCase();
+      const ph = (inp.placeholder || '').toLowerCase();
+      return id.includes('chassis') || ph.includes('chassis') || ph.includes('চেসিস');
+    });
+
+    inputs.forEach(inp => {
+      if (inp.id === 'pos-chassis-input' || inp.id === 'c360-search-box' || inp.dataset.autoDueBound) return;
+      inp.dataset.autoDueBound = '1';
+
+      const box = document.createElement('div');
+      box.className = 'auto-chassis-due-box w-full';
+      inp.parentElement.appendChild(box);
+
+      const sync = () => { box.innerHTML = buildDueBannerHtml(inp.value); };
+      inp.addEventListener('input', sync);
+      inp.addEventListener('change', sync);
+      sync();
+    });
+  }
+
+  const origRender360 = window.renderDeptChassis360Overlay;
+  window.renderDeptChassis360Overlay = function () {
+    if (typeof origRender360 === 'function') origRender360();
+    const overlay = document.getElementById('dept-c360-modal-overlay');
+    const box = document.getElementById('c360-search-box');
+    if (!overlay || !box) return;
+
+    const matches = findAllMatchesForChassis(box.value);
+    const tbody = overlay.querySelector('tbody');
+    if (!tbody || !matches.length) return;
+
+    tbody.innerHTML = matches.map(inv => `
+      <tr class="border-b hover:bg-slate-50">
+        <td class="p-2 font-mono font-bold">${escHtml(inv.memoNo)}</td>
+        <td class="p-2">${toBn(inv.date || '-')}</td>
+        <td class="p-2 font-bold text-indigo-900">${escHtml(getShowroomLabel(inv.showroomId || inv.showroom))}</td>
+        <td class="p-2 uppercase font-bold">${escHtml(inv.dept || '-')}</td>
+        <td class="p-2">${escHtml(formatBilingualName(inv))}</td>
+        <td class="p-2 text-right font-bold">${fmtMoney(inv.grandTotal || inv.total || 0)}</td>
+        <td class="p-2 text-right font-bold ${(Number(inv.due) || 0) > 0 ? 'text-rose-700' : 'text-emerald-700'}">${fmtMoney(inv.due || 0)}</td>
+        <td class="p-2 text-center"><button type="button" onclick="openInvoicePrintModal('${escHtml(inv.memoNo)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold">অফিস কপি</button></td>
+      </tr>
+    `).join('');
+  };
+
+  const prevRender = window.renderApp;
+  window.renderApp = function () {
+    if (typeof prevRender === 'function') prevRender();
+    bindAutoDueOnBillingInputs();
+  };
+
+  bindAutoDueOnBillingInputs();
+})();
+</script>
 </body>
 </html>
