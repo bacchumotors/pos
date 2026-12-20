@@ -207,7 +207,8 @@
         accounts: {
           admin: { id: 'ADMIN', pass: 'admin123', name: 'মাস্টার অ্যাডমিন (Central)' },
           owners: [{ id: 'OWNER', pass: 'owner123', name: 'মালিক / ম্যানেজমেন্ট (বাচ্চু গ্রুপ)' }],
-          despatches: [{ id: 'DESPATCH', pass: 'despatch123', name: 'সেন্ট্রাল ডেসপাস ও বিআরটিএ ডেস্ক' }]
+          despatches: [{ id: 'DESPATCH', pass: 'despatch123', name: 'সেন্ট্রাল ডেসপাস ও বিআরটিএ ডেস্ক' }],
+          accounts: [{ id: 'ACCOUNTS', pass: 'acc123', name: 'সেন্ট্রাল একাউন্টস ডেস্ক' }]
         },
         showrooms: [
           {
@@ -476,6 +477,10 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         if (raw) {
           const parsed = JSON.parse(raw);
           db = { ...getDefaultData(), ...parsed };
+          db.accounts = { ...getDefaultData().accounts, ...(parsed.accounts || {}) };
+          if (!Array.isArray(db.accounts.accounts) || db.accounts.accounts.length === 0) {
+            db.accounts.accounts = [{ id: 'ACCOUNTS', pass: 'acc123', name: 'সেন্ট্রাল একাউন্টস ডেস্ক' }];
+          }
         }
       } catch (e) {
         console.error('Failed to load DB:', e);
@@ -595,6 +600,18 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         savePersistentSession();
         renderApp();
         toast('ডেসপাস ও বিআরটিএ প্যানেলে স্বাগতম!');
+        return;
+      }
+
+      const accUser = (db.accounts.accounts || []).find(a => a.id.toUpperCase() === id && a.pass === pass);
+      if (accUser) {
+        session = { ...session, loggedIn: true, role: 'accounts', userId: accUser.id, userName: accUser.name, showroomId: null, department: 'accounts', activeTab: 'accounts-portal' };
+        if (window.accState) window.accState.open = true;
+        posCart = [];
+        selectedSmartBike = null;
+        savePersistentSession();
+        renderApp();
+        toast('সেন্ট্রাল একাউন্টস পোর্টালে স্বাগতম!');
         return;
       }
 
@@ -819,6 +836,8 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
           ? 'মালিক / ম্যানেজমেন্ট'
           : session.role === 'despatch'
             ? 'ডেসপাস ও বিআরটিএ'
+            : session.role === 'accounts'
+              ? 'সেন্ট্রাল একাউন্টস'
             : DEPT_META[session.department]?.label;
 
       const tabs = getTabsForCurrentSession();
@@ -4406,8 +4425,8 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
 
   bindAutoDueOnBillingInputs();
 })();
+</script>
 <script>
-  <script>
 (function () {
   if (!window.accDB || !window.accState) return;
 
