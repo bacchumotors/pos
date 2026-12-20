@@ -232,7 +232,8 @@
             deptPasses: { sales: '1111', service: '2222', parts: '3333' },
             name: 'মেসার্স আন-নূর মটরস (শরীয়তপুর)',
             enName: 'M/S An Nur Motors',
-            subtitle: 'TVS & EB Authorized Dealer',
+           // AN-02 subtitle:
+subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
             address: 'পালং বাজার মেইন রোড, শরীয়তপুর সদর',
             phone: '01722-222222',
             logo: 'nur.png',
@@ -3756,5 +3757,333 @@
     loadPersistentSession();
     renderApp();
   </script>
+  <script>
+(function () {
+  const TI_DRAFT_KEY = 'BACCHU_GROUP_TI_DRAFT_V7';
+  let tiDraftRows = [];
+  let tiPendingConfirm = null;
+
+  function showTiSuccessModal(title, subtitle) {
+    const root = document.getElementById('modal-root');
+    if (!root) return;
+    root.innerHTML = `
+      <div class="fixed inset-0 z-[110] bg-slate-950/70 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-7 text-center shadow-2xl border-4 border-emerald-500 space-y-4">
+          <div class="w-20 h-20 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-4xl font-black">✓</div>
+          <h3 class="text-2xl font-extrabold text-slate-900">${escHtml(title || 'TI Successful')}</h3>
+          <p class="text-sm font-semibold text-slate-600">${escHtml(subtitle || '')}</p>
+          <button onclick="closeModal()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">ঠিক আছে / OK</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function seedTestStockForAllShowrooms() {
+    if (!window.db || !Array.isArray(db.stock)) return;
+    const an = db.showrooms?.find(s => s.id === 'AN-02');
+    if (an) an.subtitle = 'TVS Auto Bangladesh Ltd. Authorized Dealer';
+
+    const popularBikes = [
+      { code: 'TVS-160-4V', brand: 'TVS', cc: '160cc', name: 'TVS Apache RTR 160 4V ABS', color: 'Matte Blue', costPrice: 232000, sellPrice: 247900 },
+      { code: 'TVS-RDR-125', brand: 'TVS', cc: '125cc', name: 'TVS Raider 125cc', color: 'Fiery Yellow', costPrice: 153000, sellPrice: 165000 },
+      { code: 'TVS-MTR-110', brand: 'TVS', cc: '110cc', name: 'TVS Metro Plus 110cc Drum', color: 'Red Black', costPrice: 116000, sellPrice: 126900 },
+      { code: 'SZK-GIX-MT', brand: 'SUZUKI', cc: '155cc', name: 'Suzuki Gixxer Monotone', color: 'Metallic Triton Blue', costPrice: 192000, sellPrice: 205950 },
+      { code: 'SZK-GIX-SF', brand: 'SUZUKI', cc: '155cc', name: 'Suzuki Gixxer SF Fi ABS', color: 'Glass Sparkle Black', costPrice: 302000, sellPrice: 319950 }
+    ];
+
+    let added = false;
+    ['BM-01', 'AN-02', 'SW-03'].forEach((srId, sIdx) => {
+      const currentBikes = db.stock.filter(s => s.showroom === srId && s.category === 'Bike' && Number(s.qty) > 0);
+      const missing = Math.max(0, 20 - currentBikes.length);
+      for (let i = 0; i < missing; i++) {
+        const tpl = popularBikes[(i + sIdx) % popularBikes.length];
+        const seq = currentBikes.length + i + 1;
+        db.stock.push({
+          id: `SEED-${srId}-${Date.now()}-${seq}`,
+          showroom: srId,
+          code: tpl.code,
+          brand: tpl.brand,
+          category: 'Bike',
+          cc: tpl.cc,
+          name: tpl.name,
+          color: tpl.color,
+          chassis: `BG${srId.replace('-', '')}${sIdx}${String(seq).padStart(5, '0')}`,
+          engine: `EG${srId.replace('-', '')}${sIdx}${String(seq).padStart(5, '0')}`,
+          qty: 1,
+          costPrice: tpl.costPrice,
+          sellPrice: tpl.sellPrice,
+          isUsed: false
+        });
+        added = true;
+      }
+    });
+    if (added && typeof saveDB === 'function') saveDB();
+  }
+
+  window.downloadTiExcelTemplate = function () {
+    if (!window.XLSX) return toast('XLSX লাইব্রেরি লোড হয়নি!', 'error');
+    const sample = [
+      { Model: 'TVS Raider 125cc', Qty: 1, 'Chassis No.': 'MD625AF48R1A91001', 'Engine No.': '0E4AR1209101', DP: 153000, MRP: 165000 },
+      { Model: 'TVS Apache RTR 160 4V ABS', Qty: 1, 'Chassis No.': 'MD625AF48R1A91002', 'Engine No.': '0E4AR1209102', DP: 232000, MRP: 247900 }
+    ];
+    const ws = XLSX.utils.json_to_sheet(sample);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'TI_Upload');
+    XLSX.writeFile(wb, 'Bacchu_Group_TI_Template.xlsx');
+  };
+
+  window.handleTiExcelUpload = function (e) {
+    const file = e.target.files?.[0];
+    if (!file || !window.XLSX) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        tiDraftRows = rows.map((r, idx) => {
+          const rawModel = String(r.Model || r.model || '').trim();
+          const cat = (db.catalog || []).find(c =>
+            c.name.toLowerCase() === rawModel.toLowerCase() ||
+            c.code.toLowerCase() === rawModel.toLowerCase()
+          );
+          const chassis = String(r['Chassis No.'] || r['Chassis No'] || r.Chassis || '').trim().toUpperCase();
+          const engine = String(r['Engine No.'] || r['Engine No'] || r.Engine || '').trim().toUpperCase();
+          const category = cat?.category || (chassis ? 'Bike' : 'Parts');
+          const qty = category === 'Bike' ? 1 : Math.max(1, Number(r.Qty) || 1);
+          const dp = Number(r.DP ?? r.dp ?? cat?.costPrice ?? 0) || 0;
+          const mrp = Number(r.MRP ?? r.mrp ?? cat?.sellPrice ?? 0) || 0;
+          return {
+            idx,
+            code: cat?.code || 'TI-EXCEL',
+            brand: cat?.brand || 'TVS',
+            category,
+            cc: cat?.cc || '',
+            name: cat?.name || rawModel,
+            color: String(r.Color || 'Standard').trim(),
+            chassis,
+            engine,
+            qty,
+            costPrice: dp,
+            sellPrice: mrp
+          };
+        }).filter(x => x.name);
+
+        localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows));
+        renderApp();
+        toast(`${toBn(tiDraftRows.length)} টি আইটেম Excel থেকে লোড হয়েছে। যাচাই করে সেভ করুন।`);
+      } catch (err) {
+        toast('Excel ফাইল পড়তে সমস্যা হয়েছে!', 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  window.updateTiDraftCell = function (idx, field, val) {
+    if (!tiDraftRows[idx]) return;
+    if (field === 'qty' || field === 'costPrice' || field === 'sellPrice') {
+      tiDraftRows[idx][field] = Math.max(0, Number(val) || 0);
+    } else {
+      tiDraftRows[idx][field] = String(val).trim();
+    }
+    renderApp();
+  };
+
+  window.removeTiDraftRow = function (idx) {
+    tiDraftRows.splice(idx, 1);
+    renderApp();
+  };
+
+  window.openTiDispatchConfirmModal = function () {
+    if (!tiDraftRows.length) return toast('আগে Excel ফাইল আপলোড করুন!', 'error');
+    const toShowroom = document.getElementById('ti-excel-showroom')?.value || 'BM-01';
+    const companyChallanNo = (document.getElementById('ti-excel-company-no')?.value || '').trim().toUpperCase();
+    if (!companyChallanNo) return toast('কোম্পানি চালান নং লিখুন!', 'error');
+
+    const totalQty = tiDraftRows.reduce((s, r) => s + Number(r.qty || 0), 0);
+    const totalDp = tiDraftRows.reduce((s, r) => s + (Number(r.costPrice || 0) * Number(r.qty || 0)), 0);
+    const totalMrp = tiDraftRows.reduce((s, r) => s + (Number(r.sellPrice || 0) * Number(r.qty || 0)), 0);
+
+    tiPendingConfirm = { toShowroom, companyChallanNo, items: [...tiDraftRows] };
+    document.getElementById('modal-root').innerHTML = `
+      <div class="fixed inset-0 z-[105] bg-slate-950/70 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl border-2 border-blue-600">
+          <h3 class="text-lg font-extrabold text-slate-900">চালান (TI) প্রেরণ কনফার্ম করুন</h3>
+          <div class="p-3.5 rounded-xl bg-slate-50 border text-xs space-y-1.5">
+            <div><b>প্রাপক শোরুম:</b> ${escHtml(toShowroom)}</div>
+            <div><b>কোম্পানি চালান নং:</b> <span class="font-mono font-bold">${escHtml(companyChallanNo)}</span></div>
+            <div><b>মোট আইটেম / Qty:</b> ${toBn(tiDraftRows.length)} লাইন / ${toBn(totalQty)} পিস</div>
+            <div><b>মোট DP:</b> <span class="font-extrabold text-blue-800">${fmtMoney(totalDp)}</span></div>
+            <div><b>মোট MRP:</b> <span class="font-extrabold text-emerald-700">${fmtMoney(totalMrp)}</span></div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 font-bold text-xs">বাতিল</button>
+            <button onclick="confirmDispatchExcelTi()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs">কনফার্ম ও শোরুমে TI পাঠান</button>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  window.confirmDispatchExcelTi = function () {
+    if (!tiPendingConfirm) return;
+    const { toShowroom, companyChallanNo, items } = tiPendingConfirm;
+    const tiNo = `TI-${new Date().getFullYear()}-${500 + db.challans.length + 1}`;
+    db.challans.unshift({
+      tiNo,
+      companyChallanNo,
+      date: TODAY,
+      toShowroom,
+      status: 'Pending',
+      items
+    });
+    tiDraftRows = [];
+    tiPendingConfirm = null;
+    localStorage.removeItem(TI_DRAFT_KEY);
+    saveDB();
+    renderApp();
+    showTiSuccessModal('TI Successful!', `${companyChallanNo} (${tiNo}) চালানটি ${toShowroom} শোরুমে পাঠানো হয়েছে।`);
+  };
+
+  const origRenderChallan = window.renderChallanDispatchSection;
+  window.renderChallanDispatchSection = function () {
+    const qtySum = tiDraftRows.reduce((s, r) => s + Number(r.qty || 0), 0);
+    const dpSum = tiDraftRows.reduce((s, r) => s + (Number(r.costPrice || 0) * Number(r.qty || 0)), 0);
+    const mrpSum = tiDraftRows.reduce((s, r) => s + (Number(r.sellPrice || 0) * Number(r.qty || 0)), 0);
+
+    return `
+      <div class="space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-600 p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">Excel চালান আপলোড, প্রিভিউ ও শোরুমে TI প্রেরণ</h2>
+              <p class="text-xs text-slate-500">কলাম: Model, Qty, Chassis No., Engine No., DP, MRP — আলাদা চেসিস/ইঞ্জিন ও একাধিক মডেল সাপোর্টেড</p>
+            </div>
+            <button onclick="downloadTiExcelTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              স্যাম্পল Excel ডাউনলোড
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <select id="ti-excel-showroom" class="border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-slate-50">
+              ${db.showrooms.map(s => `<option value="${s.id}">${s.id} — ${escHtml(s.name)}</option>`).join('')}
+            </select>
+            <input id="ti-excel-company-no" placeholder="কোম্পানি চালান নং (যেমন: CH-2026-88) *" class="border border-slate-300 rounded-xl px-3 py-2.5 font-mono uppercase font-bold" />
+            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleTiExcelUpload(event)" class="border-2 border-dashed border-blue-500 rounded-xl px-3 py-2 font-bold bg-blue-50/50" />
+          </div>
+
+          <div class="overflow-x-auto border rounded-xl">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="bg-slate-100 border-b">
+                  <th class="p-2 text-left">Model</th>
+                  <th class="p-2 text-center w-16">Qty</th>
+                  <th class="p-2 text-left">Chassis No.</th>
+                  <th class="p-2 text-left">Engine No.</th>
+                  <th class="p-2 text-right w-28">DP (৳)</th>
+                  <th class="p-2 text-right w-28">MRP (৳)</th>
+                  <th class="p-2 text-center w-12"></th>
+                </tr>
+              </thead>
+              <tbody>
+                ${tiDraftRows.length === 0 ? `
+                  <tr><td colspan="7" class="p-5 text-center text-slate-400">Excel ফাইল আপলোড করলে এখানে লিস্ট দেখাবে</td></tr>
+                ` : tiDraftRows.map((r, i) => `
+                  <tr class="border-b">
+                    <td class="p-1.5 font-bold">${escHtml(r.name)}</td>
+                    <td class="p-1.5 text-center font-bold">${toBn(r.qty)}</td>
+                    <td class="p-1.5"><input value="${escHtml(r.chassis)}" onchange="updateTiDraftCell(${i},'chassis',this.value)" class="w-full border rounded px-2 py-1 font-mono uppercase" /></td>
+                    <td class="p-1.5"><input value="${escHtml(r.engine)}" onchange="updateTiDraftCell(${i},'engine',this.value)" class="w-full border rounded px-2 py-1 font-mono uppercase" /></td>
+                    <td class="p-1.5 text-right"><input type="number" value="${r.costPrice}" onchange="updateTiDraftCell(${i},'costPrice',this.value)" class="w-24 border rounded px-2 py-1 text-right font-bold" /></td>
+                    <td class="p-1.5 text-right"><input type="number" value="${r.sellPrice}" onchange="updateTiDraftCell(${i},'sellPrice',this.value)" class="w-24 border rounded px-2 py-1 text-right font-bold text-emerald-700" /></td>
+                    <td class="p-1.5 text-center"><button onclick="removeTiDraftRow(${i})" class="text-rose-600 font-bold">✕</button></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              ${tiDraftRows.length ? `
+                <tfoot>
+                  <tr class="bg-blue-50 font-extrabold">
+                    <td colspan="1" class="p-2 text-right">মোট:</td>
+                    <td class="p-2 text-center">${toBn(qtySum)}</td>
+                    <td colspan="2"></td>
+                    <td class="p-2 text-right">${fmtMoney(dpSum)}</td>
+                    <td class="p-2 text-right text-emerald-800">${fmtMoney(mrpSum)}</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              ` : ''}
+            </table>
+          </div>
+
+          <button onclick="openTiDispatchConfirmModal()" class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-extrabold shadow">
+            সব চেক করা হয়েছে — সেভ ও কনফার্ম করে TI পাঠান
+          </button>
+        </div>
+        ${origRenderChallan ? origRenderChallan() : ''}
+      </div>
+    `;
+  };
+
+  window.openAcceptChallanConfirmModal = function (tiNo) {
+    const ch = db.challans.find(c => c.tiNo === tiNo);
+    if (!ch || ch.status === 'Accepted') return;
+    const totalDp = ch.items.reduce((s, it) => s + (Number(it.costPrice || 0) * Number(it.qty || 0)), 0);
+    document.getElementById('modal-root').innerHTML = `
+      <div class="fixed inset-0 z-[105] bg-slate-950/70 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border-2 border-emerald-600">
+          <h3 class="text-lg font-extrabold text-slate-900">TI গ্রহণ কনফার্ম করুন</h3>
+          <div class="p-3.5 rounded-xl bg-slate-50 border text-xs space-y-1">
+            <div><b>কোম্পানি চালান নং:</b> <span class="font-mono font-bold">${escHtml(ch.companyChallanNo || ch.tiNo)}</span></div>
+            <div><b>TI নং:</b> ${escHtml(ch.tiNo)}</div>
+            <div><b>মোট আইটেম:</b> ${toBn(ch.items.length)} টি | <b>মোট DP:</b> ${fmtMoney(totalDp)}</div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-200 font-bold text-xs">বাতিল</button>
+            <button onclick="acceptChallan('${ch.tiNo}'); showTiSuccessModal('TI Successful!', '${escHtml(ch.companyChallanNo || ch.tiNo)} চালানটি স্টকে ইন হয়েছে।');" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs">কনফার্ম ও স্টকে ইন করুন</button>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  const origRenderTiReceive = window.renderTiReceiveSection;
+  window.renderTiReceiveSection = function () {
+    const challans = db.challans.filter(c => c.toShowroom === session.showroomId);
+    const pendingCount = challans.filter(c => c.status !== 'Accepted').length;
+    const baseHtml = origRenderTiReceive ? origRenderTiReceive() : '';
+    const alertBanner = pendingCount > 0
+      ? `<div class="mb-4 p-4 rounded-2xl bg-amber-100 border-2 border-amber-500 text-amber-950 font-extrabold text-sm flex items-center justify-between">
+           <span>🔔 সংকেত: আপনার শোরুমে ${toBn(pendingCount)} টি নতুন TI চালান অপেক্ষমান রয়েছে!</span>
+           <span class="px-3 py-1 rounded-full bg-amber-600 text-white text-xs">Pending TI</span>
+         </div>`
+      : '';
+    const replaced = baseHtml.replace(
+      /onclick="acceptChallan\('([^']+)'\)"/g,
+      "onclick=\"openAcceptChallanConfirmModal('$1')\""
+    );
+    return alertBanner + replaced;
+  };
+
+  const origOpenInvoicePrintModal = window.openInvoicePrintModal;
+  window.openInvoicePrintModal = function (memoNo) {
+    origOpenInvoicePrintModal(memoNo);
+    if (session?.activeTab === 'chassis360') {
+      const inv = db.invoices.find(i => i.memoNo === memoNo);
+      if (inv) {
+        const officeOnlyHtml = inv.dept === 'sales'
+          ? buildFullSalesA4MemoSheet(inv, 'অফিস কপি / OFFICE COPY', 'office')
+          : buildDualCompactSheet(inv, 'memo').split('✂ এখান থেকে কেটে আলাদা করুন')[1]
+            ? `<div class="a4-sheet">${buildDualCompactSheet(inv, 'memo').split('✂ এখান থেকে কেটে আলাদা করুন / Cut Here ✂')[1].replace(/<\/div>\s*$/, '')}</div>`
+            : document.getElementById('print-area').innerHTML;
+        document.getElementById('print-area').innerHTML = officeOnlyHtml;
+        const previewBox = document.querySelector('#modal-root .bg-slate-100');
+        if (previewBox) previewBox.innerHTML = officeOnlyHtml;
+      }
+    }
+  };
+
+  seedTestStockForAllShowrooms();
+  if (typeof renderApp === 'function') renderApp();
+})();
+</script>
 </body>
 </html>
