@@ -4406,231 +4406,152 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
 
   bindAutoDueOnBillingInputs();
 })();
-</script>
-  <script>
+<script>
 (function () {
-  const ACC_DB_KEY = 'BACCHU_GROUP_ACCOUNTS_PORTAL_V1';
+  const STORAGE_KEY = 'BACCHU_GROUP_ACCOUNTS_PORTAL_V1';
 
-  const DEFAULT_LOAN_CATEGORIES = [
-    { id: 'STAFF_LOAN', name: 'স্টাফ ধার নেয়া', lockedByAdmin: true },
-    { id: 'REL_LOAN', name: 'আত্মীয়-স্বজন ধার', lockedByAdmin: true }
-  ];
+  window.accDB = window.accDB || {
+    pettyCash: 0,
+    dailyCash: 0,
+    mobileBanking: 0,
+    banks: [
+      { id: 'MTB_CC', group: 'TVS', name: 'MTB C/C', balance: 0 },
+      { id: 'MTB_CA', group: 'TVS', name: 'MTB C/A', balance: 0 },
+      { id: 'MTB_GEN', group: 'TVS', name: 'MTB', balance: 0 },
+      { id: 'BRAC', group: 'TVS', name: 'BRAC Bank', balance: 0 },
+      { id: 'IBL', group: 'TVS', name: 'IBL Bank', balance: 0 },
+      { id: 'DBBL', group: 'TVS', name: 'DBBL', balance: 0 },
+      { id: 'MTB_SKY', group: 'SPECIAL', name: 'MTB (Sky Wings)', balance: 0 },
+      { id: 'MTB_INT', group: 'SPECIAL', name: 'MTB (Interest)', balance: 0 }
+    ],
+    loanCategories: [
+      { id: 'STAFF_LOAN', name: 'স্টাফ ধার নেয়া' },
+      { id: 'REL_LOAN', name: 'আত্মীয়-স্বজন ধার' }
+    ],
+    loanEntries: [],
+    entries: []
+  };
 
-  const DEFAULT_BANKS = [
-    { id: 'MTB_CC', group: 'TVS', name: 'MTB C/C', balance: 0 },
-    { id: 'MTB_CA', group: 'TVS', name: 'MTB C/A', balance: 0 },
-    { id: 'MTB_GEN', group: 'TVS', name: 'MTB', balance: 0 },
-    { id: 'BRAC', group: 'TVS', name: 'BRAC Bank', balance: 0 },
-    { id: 'IBL', group: 'TVS', name: 'IBL Bank', balance: 0 },
-    { id: 'DBBL', group: 'TVS', name: 'DBBL', balance: 0 },
-    { id: 'MTB_SKY', group: 'SPECIAL', name: 'MTB (Sky Wings)', balance: 0 },
-    { id: 'MTB_INT', group: 'SPECIAL', name: 'MTB (Interest)', balance: 0 }
-  ];
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved) window.accDB = Object.assign(window.accDB, saved);
+  } catch (_) {}
 
-  function loadAccDB() {
-    try {
-      const raw = localStorage.getItem(ACC_DB_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          pettyCash: Number(parsed.pettyCash) || 0,
-          dailyCash: Number(parsed.dailyCash) || 0,
-          mobileBanking: Number(parsed.mobileBanking) || 0,
-          banks: Array.isArray(parsed.banks) && parsed.banks.length ? parsed.banks : structuredClone(DEFAULT_BANKS),
-          loanCategories: Array.isArray(parsed.loanCategories) && parsed.loanCategories.length ? parsed.loanCategories : structuredClone(DEFAULT_LOAN_CATEGORIES),
-          loanEntries: Array.isArray(parsed.loanEntries) ? parsed.loanEntries : [],
-          entries: Array.isArray(parsed.entries) ? parsed.entries : []
-        };
-      }
-    } catch (_) {}
-    return {
-      pettyCash: 0,
-      dailyCash: 0,
-      mobileBanking: 0,
-      banks: structuredClone(DEFAULT_BANKS),
-      loanCategories: structuredClone(DEFAULT_LOAN_CATEGORIES),
-      loanEntries: [],
-      entries: []
-    };
-  }
-
-  window.accDB = window.accDB || loadAccDB();
-  window.accState = window.accState || {
+  window.accState = Object.assign({
     open: false,
     tab: 'daily',
-    ownerMode: 'daily', // daily | monthly
     selectedLoanCat: null,
     filterFrom: '',
     filterTo: '',
-    filterHead: 'ALL',
     filterEntity: 'ALL'
-  };
+  }, window.accState || {});
 
-  function saveAccDB() {
-    localStorage.setItem(ACC_DB_KEY, JSON.stringify(window.accDB));
+  function saveAcc() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(window.accDB));
   }
 
-  function isAdminOrOwner() {
-    const role = String(window.session?.role || window.session?.dept || '').toLowerCase();
-    return role.includes('admin') || role.includes('owner') || role.includes('central') || role.includes('management') || role.includes('মালিক');
+  function getRoleFlags() {
+    const s = window.session || {};
+    const raw = [s.role, s.dept, s.user, s.id, s.mode, s.label].join(' ').toLowerCase();
+    const isAdmin = raw.includes('admin') || raw.includes('central') || raw.includes('অ্যাডমিন') || raw.includes('এডমিন');
+    const isOwner = raw.includes('owner') || raw.includes('management') || raw.includes('মালিক');
+    return { isAdmin, isOwner, canEditAll: isAdmin };
   }
 
-  function getBankById(id) {
-    return window.accDB.banks.find(b => b.id === id);
+  function sumBanks(group) {
+    return (window.accDB.banks || [])
+      .filter(b => !group || b.group === group)
+      .reduce((t, b) => t + (Number(b.balance) || 0), 0);
   }
 
-  function totalBankBalance(groupFilter) {
-    return window.accDB.banks
-      .filter(b => !groupFilter || b.group === groupFilter)
-      .reduce((s, b) => s + (Number(b.balance) || 0), 0);
-  }
-
-  function totalLoanBalance(catId) {
-    return window.accDB.loanEntries
+  function sumLoans(catId) {
+    return (window.accDB.loanEntries || [])
       .filter(e => !catId || e.categoryId === catId)
-      .reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      .reduce((t, e) => t + (Number(e.amount) || 0), 0);
   }
 
-  function syncSalesCashIntoDailyCash() {
-    if (!window.db || !Array.isArray(db.invoices)) return;
-    const marker = 'POS_CASH_SYNC_V1';
-    const syncedMemoSet = new Set(window.accDB.entries.filter(e => e.syncTag).map(e => e.syncTag));
-    let added = 0;
-
-    db.invoices.forEach(inv => {
-      const tag = `${marker}_${inv.memoNo}`;
-      if (syncedMemoSet.has(tag)) return;
-      const cashAmt = Number(inv.cashPaid || inv.paidCash || 0);
-      if (cashAmt > 0) {
-        window.accDB.dailyCash += cashAmt;
-        window.accDB.entries.unshift({
-          id: 'SYNC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          date: inv.date || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10)),
-          sheet: 'daily',
-          side: 'income',
-          head: 'গাড়ি বিক্রয়ের নগদ',
-          entity: inv.showroomId || 'BM-01',
-          dept: inv.dept || 'sales',
-          amount: cashAmt,
-          note: `ম্যামো ${inv.memoNo} নগদ সংগ্রহ`,
-          syncTag: tag
-        });
-        added++;
-      }
-    });
-    if (added > 0) saveAccDB();
-  }
-
-  window.accAddDailyEntry = function (e) {
+  window.accAdminAdjustCash = function (e) {
     e.preventDefault();
-    const side = document.getElementById('acc-d-side').value;
-    const head = document.getElementById('acc-d-head').value;
-    const entity = document.getElementById('acc-d-entity').value;
-    const amount = Math.max(0, Number(document.getElementById('acc-d-amount').value) || 0);
-    const chassis = (document.getElementById('acc-d-chassis')?.value || '').trim().toUpperCase();
-    const note = (document.getElementById('acc-d-note')?.value || '').trim();
-    const date = document.getElementById('acc-d-date')?.value || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10));
-    if (!amount) return toast('সঠিক টাকা লিখুন!', 'error');
-
-    if (side === 'income') {
-      if (head === 'ব্যাংক থেকে ধার নেয়া') {
-        const b = getBankById('MTB_CC');
-        if (b) b.balance = (Number(b.balance) || 0) + amount;
-      } else {
-        window.accDB.dailyCash += amount;
-      }
-    } else {
-      if (head === 'প্যাডি ক্যাশ নেয়া') {
-        window.accDB.dailyCash -= amount;
-        window.accDB.pettyCash += amount;
-      } else {
-        window.accDB.dailyCash -= amount;
-      }
-    }
-
+    if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন নগদ/প্যাডি ক্যাশ পরিবর্তন করতে পারবেন!', 'error');
+    const target = document.getElementById('adm-cash-target').value;
+    const amount = Number(document.getElementById('adm-cash-amount').value) || 0;
+    const note = (document.getElementById('adm-cash-note').value || '').trim();
+    if (!amount) return toast('টাকার পরিমাণ দিন!', 'error');
+    window.accDB[target] = (Number(window.accDB[target]) || 0) + amount;
     window.accDB.entries.unshift({
-      id: 'ACC-' + Date.now(),
-      date,
-      sheet: 'daily',
-      side,
-      head,
-      entity,
-      dept: head.includes('প্রোপাইটার') ? 'proprietor' : 'accounts',
-      amount,
-      chassis,
-      note: chassis ? `${note} [Chassis: ${chassis}]`.trim() : note
-    });
-
-    saveAccDB();
-    renderAccountsPortal();
-    toast('দৈনিক শিটের এন্ট্রি সংরক্ষিত হয়েছে।');
-  };
-
-  window.accAddPettyEntry = function (e) {
-    e.preventDefault();
-    const type = document.getElementById('acc-p-type').value;
-    const amount = Math.max(0, Number(document.getElementById('acc-p-amount').value) || 0);
-    const note = (document.getElementById('acc-p-note')?.value || '').trim();
-    const date = document.getElementById('acc-p-date')?.value || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10));
-    if (!amount) return toast('টাকার পরিমাণ লিখুন!', 'error');
-
-    if (type === 'in') window.accDB.pettyCash += amount;
-    else window.accDB.pettyCash -= amount;
-
-    window.accDB.entries.unshift({
-      id: 'PET-' + Date.now(),
-      date,
-      sheet: 'petty',
-      side: type === 'in' ? 'income' : 'expense',
-      head: type === 'in' ? 'প্যাডি ক্যাশ জমা' : 'প্যাডি ক্যাশ খরচ',
-      entity: window.session?.showroomId || 'BM-01',
-      dept: 'petty',
-      amount,
+      id: 'ADM-' + Date.now(),
+      date: typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10),
+      sheet: 'admin',
+      side: amount >= 0 ? 'income' : 'expense',
+      head: `অ্যাডমিন সমন্বয় (${target})`,
+      entity: 'Admin',
+      amount: Math.abs(amount),
       note
     });
-    saveAccDB();
+    saveAcc();
     renderAccountsPortal();
-    toast('প্যাডি ক্যাশ আপডেট হয়েছে।');
+    toast('ক্যাশ ব্যালেন্স আপডেট হয়েছে।');
+  };
+
+  window.accAdminEditEntry = function (id) {
+    if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন এন্ট্রি এডিট করতে পারবেন!', 'error');
+    const item = (window.accDB.entries || []).find(x => x.id === id);
+    if (!item) return;
+    const nextAmt = prompt('নতুন টাকা লিখুন:', item.amount);
+    if (nextAmt === null) return;
+    const val = Number(nextAmt);
+    if (Number.isNaN(val)) return;
+    const nextNote = prompt('নতুন বিবরণ লিখুন:', item.note || '');
+    item.amount = Math.max(0, val);
+    if (nextNote !== null) item.note = nextNote;
+    saveAcc();
+    renderAccountsPortal();
+  };
+
+  window.accAdminDeleteEntry = function (id) {
+    if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন এন্ট্রি ডিলেট করতে পারবেন!', 'error');
+    if (!confirm('এই এন্ট্রিটি কি ডিলেট করবেন?')) return;
+    window.accDB.entries = (window.accDB.entries || []).filter(x => x.id !== id);
+    saveAcc();
+    renderAccountsPortal();
   };
 
   window.accAddLoanCategory = function (e) {
     e.preventDefault();
-    if (!isAdminOrOwner()) return toast('শুধু অ্যাডমিন/মালিক নতুন ধারের খাত তৈরি করতে পারবেন!', 'error');
-    const name = (document.getElementById('acc-loan-cat-name')?.value || '').trim();
+    if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন ধারের খাত বাড়াতে/কমাতে পারবেন!', 'error');
+    const inp = document.getElementById('acc-loan-cat-name');
+    const name = (inp?.value || '').trim();
     if (!name) return;
-    const id = 'CAT_' + Date.now();
-    window.accDB.loanCategories.push({ id, name, lockedByAdmin: true });
-    saveAccDB();
+    window.accDB.loanCategories.push({ id: 'CAT_' + Date.now(), name });
+    saveAcc();
     renderAccountsPortal();
-    toast(`"${name}" খাত তৈরি হয়েছে।`);
   };
 
   window.accAddLoanPersonEntry = function (e) {
     e.preventDefault();
-    if (!isAdminOrOwner()) return toast('ধারের এন্ট্রি ও পরিবর্তন শুধু অ্যাডমিন/মালিক করতে পারবেন!', 'error');
+    if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন ধারের এন্ট্রি যোগ/এডিট করতে পারবেন!', 'error');
     const categoryId = document.getElementById('acc-loan-cat-select').value;
     const person = (document.getElementById('acc-loan-person').value || '').trim();
     const amount = Number(document.getElementById('acc-loan-amount').value) || 0;
     const note = (document.getElementById('acc-loan-note')?.value || '').trim();
     const date = document.getElementById('acc-loan-date')?.value || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10));
-    if (!person || !amount) return toast('নাম ও টাকা দিন!', 'error');
-
+    if (!person || !amount) return;
     window.accDB.loanEntries.unshift({ id: 'LN-' + Date.now(), date, categoryId, person, amount, note });
-    saveAccDB();
+    saveAcc();
     renderAccountsPortal();
-    toast('ধারের লিস্ট আপডেট হয়েছে।');
   };
 
   window.accBankTxn = function (e) {
     e.preventDefault();
+    if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন ব্যাংক জমা/উত্তোলন করতে পারবেন!', 'error');
     const bankId = document.getElementById('acc-bank-select').value;
-    const action = document.getElementById('acc-bank-action').value; // deposit | withdraw
-    const chequeNo = (document.getElementById('acc-bank-cheque')?.value || '').trim();
+    const action = document.getElementById('acc-bank-action').value;
+    const cheque = (document.getElementById('acc-bank-cheque')?.value || '').trim();
     const amount = Math.max(0, Number(document.getElementById('acc-bank-amount').value) || 0);
     const note = (document.getElementById('acc-bank-note')?.value || '').trim();
     const date = document.getElementById('acc-bank-date')?.value || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10));
-    const bank = getBankById(bankId);
-    if (!bank || !amount) return toast('ব্যাংক ও পরিমাণ দিন!', 'error');
+    const bank = (window.accDB.banks || []).find(b => b.id === bankId);
+    if (!bank || !amount) return;
 
     if (action === 'deposit') {
       bank.balance = (Number(bank.balance) || 0) + amount;
@@ -4639,7 +4560,6 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       bank.balance = (Number(bank.balance) || 0) - amount;
       if (bank.group === 'TVS') window.accDB.dailyCash = (Number(window.accDB.dailyCash) || 0) + amount;
     }
-
     window.accDB.entries.unshift({
       id: 'BNK-' + Date.now(),
       date,
@@ -4647,272 +4567,211 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       side: action === 'deposit' ? 'income' : 'expense',
       head: action === 'deposit' ? `ব্যাংক জমা (${bank.name})` : `ব্যাংক উত্তোলন (${bank.name})`,
       entity: bank.name,
-      dept: bank.group,
       amount,
-      note: chequeNo ? `চেক: ${chequeNo} — ${note}` : note
+      note: cheque ? `চেক: ${cheque} — ${note}` : note
     });
-    saveAccDB();
+    saveAcc();
     renderAccountsPortal();
-    toast(`${bank.name} ব্যালেন্স আপডেট হয়েছে।`);
   };
 
-  window.accExportExcel = function () {
-    const rows = getFilteredAccEntries().map(r => ({
-      Date: r.date,
-      Sheet: r.sheet,
-      Side: r.side,
-      Head: r.head,
-      Entity: r.entity,
-      Amount: r.amount,
-      Chassis: r.chassis || '',
-      Note: r.note || ''
-    }));
-    if (window.XLSX) {
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Accounts_Ledger');
-      XLSX.writeFile(wb, 'Bacchu_Group_Accounts_Report.xlsx');
-    } else {
-      const csv = ['Date,Sheet,Side,Head,Entity,Amount,Note', ...rows.map(o => Object.values(o).map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'Bacchu_Group_Accounts_Report.csv';
-      a.click();
-    }
-  };
-
-  window.accExportPdf = function () {
-    window.print();
-  };
-
-  function getFilteredAccEntries() {
+  function getFiltered() {
     const st = window.accState;
     return (window.accDB.entries || []).filter(r => {
       if (st.filterFrom && r.date < st.filterFrom) return false;
       if (st.filterTo && r.date > st.filterTo) return false;
-      if (st.filterHead !== 'ALL' && r.head !== st.filterHead) return false;
       if (st.filterEntity !== 'ALL' && r.entity !== st.filterEntity) return false;
       return true;
     });
   }
 
-  function renderAccountsPortal() {
-    if (!window.accState.open) return;
-    syncSalesCashIntoDailyCash();
-
-    let host = document.getElementById('accounts-portal-overlay');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'accounts-portal-overlay';
-      host.className = 'fixed inset-0 z-[210] bg-slate-950/75 overflow-y-auto p-3 sm:p-5';
-      document.body.appendChild(host);
+  window.accExportExcel = function () {
+    const rows = getFiltered().map(r => ({
+      Date: r.date, Sheet: r.sheet, Side: r.side, Head: r.head, Entity: r.entity || '', Amount: r.amount, Note: r.note || ''
+    }));
+    if (window.XLSX) {
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Accounts');
+      XLSX.writeFile(wb, 'Bacchu_Group_Accounts.xlsx');
+    } else {
+      const csv = ['Date,Sheet,Side,Head,Entity,Amount,Note', ...rows.map(o => Object.values(o).map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Bacchu_Group_Accounts.csv';
+      a.click();
     }
-    host.classList.remove('hidden');
+  };
 
+  window.renderAccountsPortal = function () {
+    const oldOverlay = document.getElementById('accounts-portal-overlay');
+    if (oldOverlay) oldOverlay.remove();
+
+    const mainTarget = document.querySelector('main') || document.getElementById('app') || document.body;
+    let pageHost = document.getElementById('accounts-portal-page');
+    if (!pageHost) {
+      pageHost = document.createElement('section');
+      pageHost.id = 'accounts-portal-page';
+      pageHost.className = 'max-w-[1440px] mx-auto my-4 px-3';
+      mainTarget.parentElement.insertBefore(pageHost, mainTarget.nextSibling);
+    }
+
+    if (!window.accState.open) {
+      pageHost.classList.add('hidden');
+      mainTarget.classList.remove('hidden');
+      return;
+    }
+
+    mainTarget.classList.add('hidden');
+    pageHost.classList.remove('hidden');
+
+    const { canEditAll } = getRoleFlags();
     const acc = window.accDB;
-    const tvsBankTot = totalBankBalance('TVS');
-    const skyTot = getBankById('MTB_SKY')?.balance || 0;
-    const intTot = getBankById('MTB_INT')?.balance || 0;
-    const loanTot = totalLoanBalance();
-    const netBalance = (Number(acc.dailyCash) || 0) + (Number(acc.pettyCash) || 0) + (Number(acc.mobileBanking) || 0) + tvsBankTot + Number(skyTot) + Number(intTot) - loanTot;
-    const canEditLoans = isAdminOrOwner();
-    const filtered = getFilteredAccEntries();
-    const filteredSum = filtered.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const tvsBank = sumBanks('TVS');
+    const sky = (acc.banks.find(b => b.id === 'MTB_SKY')?.balance) || 0;
+    const interest = (acc.banks.find(b => b.id === 'MTB_INT')?.balance) || 0;
+    const loans = sumLoans();
+    const net = (Number(acc.dailyCash) || 0) + (Number(acc.pettyCash) || 0) + (Number(acc.mobileBanking) || 0) + tvsBank + Number(sky) + Number(interest) - loans;
 
-    const tabBtn = (id, label) => `
+    const tabBtn = (id, text) => `
       <button type="button" onclick="window.accState.tab='${id}'; renderAccountsPortal();"
-        class="px-3.5 py-2 rounded-xl text-xs font-extrabold ${window.accState.tab === id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${label}</button>
+        class="px-4 py-2 rounded-xl text-xs font-extrabold ${window.accState.tab === id ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${text}</button>
     `;
 
-    let bodyHtml = '';
-
+    let content = '';
     if (window.accState.tab === 'daily') {
-      bodyHtml = `
-        <form onsubmit="accAddDailyEntry(event)" class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 bg-slate-50 p-4 rounded-2xl border text-xs">
-          <input id="acc-d-date" type="date" value="${typeof TODAY !== 'undefined' ? TODAY : ''}" class="border rounded-xl px-3 py-2 font-bold" />
-          <select id="acc-d-side" class="border rounded-xl px-3 py-2 font-bold">
-            <option value="income">আয় (দৈনিক শিট)</option>
-            <option value="expense">ব্যয় (দৈনিক শিট)</option>
-          </select>
-          <select id="acc-d-head" class="border rounded-xl px-3 py-2 font-bold">
-            <option value="টাকা জমা/নেওয়া">টাকা জমা/নেওয়া</option>
-            <option value="ব্যাংক থেকে ধার নেয়া">ব্যাংক থেকে ধার নেয়া</option>
-            <option value="ধার এর টাকা আদায়">ধার এর টাকা আদায়</option>
-            <option value="অগ্রিম গ্রহন">অগ্রিম গ্রহন</option>
-            <option value="প্রোপাইটার ব্যায়">প্রোপাইটার ব্যায় (নিজস্ব/পারিবারিক)</option>
-            <option value="কোম্পানি গাড়ি আনা">কোম্পানি গাড়ি আনা বাবদ</option>
-            <option value="প্যাডি ক্যাশ নেয়া">প্যাডি ক্যাশ নেয়া</option>
-            <option value="পুরাতন গাড়ি ক্রয়">পুরাতন গাড়ি ক্রয়</option>
-            <option value="ধার ফেরত">ধার ফেরত</option>
-            <option value="লোন/ধার পরিশোধ">লোন/ধার পরিশোধ</option>
-          </select>
-          <select id="acc-d-entity" class="border rounded-xl px-3 py-2 font-bold">
-            <option value="বাচ্চু মটরস">বাচ্চু মটরস</option>
-            <option value="স্কাই উইংস">স্কাই উইংস</option>
-            <option value="আন-নূর মটরস">আন-নূর মটরস</option>
-            <option value="বাচ্চু আউটলেট">বাচ্চু আউটলেট</option>
-          </select>
-          <input id="acc-d-chassis" placeholder="চেসিস নং (পুরোনো গাড়ি হলে)" class="border rounded-xl px-3 py-2 font-mono uppercase" />
-          <input id="acc-d-amount" type="number" placeholder="টাকা (৳) *" class="border rounded-xl px-3 py-2 font-extrabold" required />
-          <input id="acc-d-note" placeholder="বিস্তারিত বিবরণ..." class="sm:col-span-2 lg:col-span-5 border rounded-xl px-3 py-2" />
-          <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-extrabold rounded-xl px-4 py-2">এন্ট্রি সেভ</button>
-        </form>
-      `;
-    } else if (window.accState.tab === 'petty') {
-      bodyHtml = `
-        <div class="space-y-4">
-          <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-500 flex items-center justify-between">
-            <span class="font-extrabold text-emerald-950">প্যাডি ক্যাশ বর্তমান ব্যালেন্স</span>
-            <span class="text-2xl font-black text-emerald-700">${fmtMoney(acc.pettyCash)}</span>
+      content = `
+        <div class="space-y-4 text-xs">
+          ${canEditAll ? `
+            <form onsubmit="accAdminAdjustCash(event)" class="p-4 rounded-2xl bg-amber-50 border border-amber-300 grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <select id="adm-cash-target" class="border rounded-xl px-3 py-2 font-bold bg-white">
+                <option value="dailyCash">দৈনিক নগদ ক্যাশ (+/-)</option>
+                <option value="pettyCash">প্যাডি ক্যাশ (+/-)</option>
+                <option value="mobileBanking">মোবাইল ব্যাংকিং (+/-)</option>
+              </select>
+              <input id="adm-cash-amount" type="number" placeholder="যেমন: 50000 বা -10000" class="border rounded-xl px-3 py-2 font-bold bg-white" required />
+              <input id="adm-cash-note" placeholder="অ্যাডমিন নোট..." class="border rounded-xl px-3 py-2 bg-white" />
+              <button type="submit" class="bg-amber-700 text-white font-extrabold rounded-xl px-4 py-2">অ্যাডমিন ক্যাশ আপডেট</button>
+            </form>
+          ` : `<div class="p-3 rounded-xl bg-slate-100 font-bold text-slate-600">শুধু অ্যাডমিন নগদ/ব্যাংক ব্যালেন্স বাড়াতে বা কমাতে পারবেন।</div>`}
+          <div class="overflow-x-auto border rounded-2xl">
+            <table class="w-full border-collapse">
+              <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">তারিখ</th><th class="p-2 text-left">খাত</th><th class="p-2 text-left">বিবরণ</th><th class="p-2 text-right">টাকা</th>${canEditAll ? '<th class="p-2 text-center">অ্যাকশন</th>' : ''}</tr></thead>
+              <tbody>
+                ${(acc.entries || []).slice(0, 30).map(r => `
+                  <tr class="border-b">
+                    <td class="p-2">${escHtml(r.date || '')}</td>
+                    <td class="p-2 font-bold">${escHtml(r.head || '')}</td>
+                    <td class="p-2">${escHtml(r.note || '')}</td>
+                    <td class="p-2 text-right font-extrabold">${fmtMoney(r.amount || 0)}</td>
+                    ${canEditAll ? `<td class="p-2 text-center space-x-1"><button type="button" onclick="accAdminEditEntry('${r.id}')" class="px-2 py-0.5 rounded bg-blue-600 text-white">এডিট</button><button type="button" onclick="accAdminDeleteEntry('${r.id}')" class="px-2 py-0.5 rounded bg-rose-600 text-white">ডিলেট</button></td>` : ''}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
           </div>
-          <form onsubmit="accAddPettyEntry(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-4 rounded-2xl border text-xs">
-            <input id="acc-p-date" type="date" value="${typeof TODAY !== 'undefined' ? TODAY : ''}" class="border rounded-xl px-3 py-2 font-bold" />
-            <select id="acc-p-type" class="border rounded-xl px-3 py-2 font-bold">
-              <option value="in">প্যাডি ক্যাশ জমা</option>
-              <option value="out">প্যাডি ক্যাশ খরচ</option>
-            </select>
-            <input id="acc-p-amount" type="number" placeholder="টাকা (৳) *" class="border rounded-xl px-3 py-2 font-bold" required />
-            <input id="acc-p-note" placeholder="বিস্তারিত..." class="border rounded-xl px-3 py-2" />
-            <button type="submit" class="sm:col-span-4 bg-emerald-600 text-white font-extrabold rounded-xl py-2.5">প্যাডি ক্যাশ সেভ</button>
-          </form>
         </div>
       `;
+    } else if (window.accState.tab === 'petty') {
+      content = `<div class="p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-500 flex items-center justify-between"><span class="font-extrabold">প্যাডি ক্যাশ ব্যালেন্স</span><span class="text-2xl font-black text-emerald-700">${fmtMoney(acc.pettyCash)}</span></div>`;
     } else if (window.accState.tab === 'loans') {
-      const selectedCat = window.accState.selectedLoanCat;
-      const catRows = acc.loanEntries.filter(e => !selectedCat || e.categoryId === selectedCat);
-      bodyHtml = `
-        <div class="space-y-4">
+      const sel = window.accState.selectedLoanCat;
+      const rows = (acc.loanEntries || []).filter(e => !sel || e.categoryId === sel);
+      content = `
+        <div class="space-y-4 text-xs">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            ${acc.loanCategories.map(cat => `
-              <button type="button" onclick="window.accState.selectedLoanCat='${cat.id}'; renderAccountsPortal();"
-                class="p-4 rounded-2xl border-2 text-left ${selectedCat === cat.id ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
-                <div class="text-xs font-extrabold text-slate-700">${escHtml(cat.name)}</div>
-                <div class="text-xl font-black text-rose-700 mt-1">${fmtMoney(totalLoanBalance(cat.id))}</div>
-                <div class="text-[11px] text-slate-500">ক্লিক করে বিস্তারিত দেখুন</div>
+            ${acc.loanCategories.map(c => `
+              <button type="button" onclick="window.accState.selectedLoanCat='${c.id}'; renderAccountsPortal();" class="p-4 rounded-2xl border-2 text-left ${sel === c.id ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-white'}">
+                <div class="font-extrabold">${escHtml(c.name)}</div>
+                <div class="text-xl font-black text-rose-700 mt-1">${fmtMoney(sumLoans(c.id))}</div>
               </button>
             `).join('')}
           </div>
-
-          ${canEditLoans ? `
+          ${canEditAll ? `
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <form onsubmit="accAddLoanCategory(event)" class="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex gap-2 text-xs">
-                <input id="acc-loan-cat-name" placeholder="নতুন ধারের খাত (যেমন: আত্মীয়-স্বজন ধার)" class="flex-1 border rounded-xl px-3 py-2 bg-white font-bold" required />
-                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-extrabold">+ খাত যোগ</button>
+              <form onsubmit="accAddLoanCategory(event)" class="p-3 rounded-2xl bg-amber-50 border flex gap-2">
+                <input id="acc-loan-cat-name" placeholder="নতুন ধারের খাত" class="flex-1 border rounded-xl px-3 py-2 bg-white font-bold" required />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-extrabold">+ খাত</button>
               </form>
-              <form onsubmit="accAddLoanPersonEntry(event)" class="p-4 rounded-2xl bg-slate-50 border grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                <input id="acc-loan-date" type="date" value="${typeof TODAY !== 'undefined' ? TODAY : ''}" class="border rounded-xl px-2 py-2 font-bold" />
-                <select id="acc-loan-cat-select" class="border rounded-xl px-2 py-2 font-bold">
-                  ${acc.loanCategories.map(c => `<option value="${c.id}">${escHtml(c.name)}</option>`).join('')}
-                </select>
-                <input id="acc-loan-person" placeholder="নাম (যেমন: করিম মামা)" class="border rounded-xl px-2 py-2 font-bold" required />
-                <input id="acc-loan-amount" type="number" placeholder="টাকা" class="border rounded-xl px-2 py-2 font-bold" required />
-                <button type="submit" class="bg-rose-600 text-white font-extrabold rounded-xl px-3 py-2">ধার সেভ</button>
+              <form onsubmit="accAddLoanPersonEntry(event)" class="p-3 rounded-2xl bg-slate-50 border grid grid-cols-2 sm:grid-cols-5 gap-2">
+                <input id="acc-loan-date" type="date" value="${typeof TODAY !== 'undefined' ? TODAY : ''}" class="border rounded-xl px-2 py-2" />
+                <select id="acc-loan-cat-select" class="border rounded-xl px-2 py-2 font-bold">${acc.loanCategories.map(c => `<option value="${c.id}">${escHtml(c.name)}</option>`).join('')}</select>
+                <input id="acc-loan-person" placeholder="নাম" class="border rounded-xl px-2 py-2" required />
+                <input id="acc-loan-amount" type="number" placeholder="টাকা" class="border rounded-xl px-2 py-2" required />
+                <button type="submit" class="bg-rose-600 text-white font-extrabold rounded-xl px-3 py-2">সেভ</button>
               </form>
             </div>
-          ` : `<div class="p-3 rounded-xl bg-slate-100 text-xs font-bold text-slate-600">🔒 ধারের খাত ও এন্ট্রি শুধু অ্যাডমিন/মালিক পরিবর্তন করতে পারবেন।</div>`}
-
+          ` : `<div class="p-3 rounded-xl bg-slate-100 font-bold text-slate-600">শুধু অ্যাডমিন ধারের খাত ও এন্ট্রি পরিবর্তন করতে পারবেন।</div>`}
           <div class="border rounded-2xl overflow-x-auto">
-            <table class="w-full text-xs border-collapse">
-              <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">তারিখ</th><th class="p-2 text-left">খাত</th><th class="p-2 text-left">নাম</th><th class="p-2 text-right">টাকা</th></tr></thead>
-              <tbody>
-                ${catRows.length === 0 ? `<tr><td colspan="4" class="p-4 text-center text-slate-400">কোনো ধারের এন্ট্রি নেই</td></tr>` : catRows.map(e => {
-                  const catName = acc.loanCategories.find(c => c.id === e.categoryId)?.name || e.categoryId;
-                  return `<tr class="border-b"><td class="p-2">${toBn(e.date)}</td><td class="p-2 font-bold">${escHtml(catName)}</td><td class="p-2 font-extrabold">${escHtml(e.person)}</td><td class="p-2 text-right font-black text-rose-700">${fmtMoney(e.amount)}</td></tr>`;
-                }).join('')}
-              </tbody>
+            <table class="w-full border-collapse">
+              <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">তারিখ</th><th class="p-2 text-left">নাম</th><th class="p-2 text-right">টাকা</th></tr></thead>
+              <tbody>${rows.map(e => `<tr class="border-b"><td class="p-2">${escHtml(e.date)}</td><td class="p-2 font-bold">${escHtml(e.person)}</td><td class="p-2 text-right font-black text-rose-700">${fmtMoney(e.amount)}</td></tr>`).join('')}</tbody>
             </table>
           </div>
         </div>
       `;
     } else if (window.accState.tab === 'banks') {
-      bodyHtml = `
-        <div class="space-y-4">
-          <div class="p-5 rounded-2xl bg-emerald-600 text-white flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-xs uppercase opacity-90 font-bold">মোট ব্যাংক ব্যালেন্স (TVS + বিশেষ হিসাব)</div>
-              <div class="text-3xl font-black">${fmtMoney(tvsBankTot + skyTot + intTot)}</div>
-            </div>
-            <div class="text-right text-xs space-y-1">
-              <div>MTB (Sky Wings): <b>${fmtMoney(skyTot)}</b></div>
-              <div>MTB (Interest): <b>${fmtMoney(intTot)}</b></div>
-            </div>
+      content = `
+        <div class="space-y-4 text-xs">
+          <div class="p-5 rounded-2xl bg-emerald-600 text-white flex flex-wrap justify-between gap-2">
+            <div><div class="opacity-90 font-bold">মোট ব্যাংক ব্যালেন্স</div><div class="text-3xl font-black">${fmtMoney(tvsBank + Number(sky) + Number(interest))}</div></div>
+            <div class="text-right"><div>MTB (Sky Wings): <b>${fmtMoney(sky)}</b></div><div>MTB (Interest): <b>${fmtMoney(interest)}</b></div></div>
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 text-xs">
-            ${acc.banks.map(b => `
-              <div class="p-3.5 rounded-2xl border bg-white">
-                <div class="text-slate-500 font-bold">${escHtml(b.name)}</div>
-                <div class="text-lg font-black text-slate-900 mt-0.5">${fmtMoney(b.balance)}</div>
-              </div>
-            `).join('')}
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            ${acc.banks.map(b => `<div class="p-3 rounded-2xl border bg-white"><div class="text-slate-500 font-bold">${escHtml(b.name)}</div><div class="text-lg font-black">${fmtMoney(b.balance)}</div></div>`).join('')}
           </div>
-
-          <form onsubmit="accBankTxn(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 bg-slate-50 p-4 rounded-2xl border text-xs">
-            <input id="acc-bank-date" type="date" value="${typeof TODAY !== 'undefined' ? TODAY : ''}" class="border rounded-xl px-3 py-2 font-bold" />
-            <select id="acc-bank-select" class="border rounded-xl px-3 py-2 font-bold">
-              ${acc.banks.map(b => `<option value="${b.id}">${escHtml(b.name)}</option>`).join('')}
-            </select>
-            <select id="acc-bank-action" class="border rounded-xl px-3 py-2 font-bold">
-              <option value="deposit">জমা (Deposit)</option>
-              <option value="withdraw">উত্তোলন (Withdraw)</option>
-            </select>
-            <input id="acc-bank-cheque" placeholder="চেক নম্বর (উত্তোলনে)" class="border rounded-xl px-3 py-2 font-mono" />
-            <input id="acc-bank-amount" type="number" placeholder="টাকা (৳) *" class="border rounded-xl px-3 py-2 font-bold" required />
-            <button type="submit" class="bg-emerald-700 text-white font-extrabold rounded-xl px-3 py-2">সেভ</button>
-            <input id="acc-bank-note" placeholder="বিস্তারিত..." class="sm:col-span-6 border rounded-xl px-3 py-2" />
-          </form>
+          ${canEditAll ? `
+            <form onsubmit="accBankTxn(event)" class="grid grid-cols-1 sm:grid-cols-6 gap-2 bg-slate-50 p-4 rounded-2xl border">
+              <input id="acc-bank-date" type="date" value="${typeof TODAY !== 'undefined' ? TODAY : ''}" class="border rounded-xl px-3 py-2" />
+              <select id="acc-bank-select" class="border rounded-xl px-3 py-2 font-bold">${acc.banks.map(b => `<option value="${b.id}">${escHtml(b.name)}</option>`).join('')}</select>
+              <select id="acc-bank-action" class="border rounded-xl px-3 py-2 font-bold"><option value="deposit">জমা</option><option value="withdraw">উত্তোলন</option></select>
+              <input id="acc-bank-cheque" placeholder="চেক নং" class="border rounded-xl px-3 py-2 font-mono" />
+              <input id="acc-bank-amount" type="number" placeholder="টাকা *" class="border rounded-xl px-3 py-2" required />
+              <button type="submit" class="bg-emerald-700 text-white font-extrabold rounded-xl px-3 py-2">সেভ</button>
+              <input id="acc-bank-note" placeholder="বিস্তারিত..." class="sm:col-span-6 border rounded-xl px-3 py-2" />
+            </form>
+          ` : ''}
         </div>
       `;
     } else {
-      bodyHtml = `
+      const rows = getFiltered();
+      content = `
         <div class="space-y-3 text-xs">
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-slate-50 p-3 rounded-2xl border">
             <input type="date" value="${window.accState.filterFrom}" onchange="window.accState.filterFrom=this.value; renderAccountsPortal();" class="border rounded-xl px-2 py-2" />
             <input type="date" value="${window.accState.filterTo}" onchange="window.accState.filterTo=this.value; renderAccountsPortal();" class="border rounded-xl px-2 py-2" />
             <select onchange="window.accState.filterEntity=this.value; renderAccountsPortal();" class="border rounded-xl px-2 py-2 font-bold">
-              <option value="ALL">সব শোরুম/খাত</option>
-              <option value="বাচ্চু মটরস">বাচ্চু মটরস</option>
-              <option value="স্কাই উইংস">স্কাই উইংস</option>
-              <option value="আন-নূর মটরস">আন-নূর মটরস</option>
-              <option value="বাচ্চু আউটলেট">বাচ্চু আউটলেট</option>
+              <option value="ALL">সব</option><option value="বাচ্চু মটরস">বাচ্চু মটরস</option><option value="স্কাই উইংস">স্কাই উইংস</option><option value="আন-নূর মটরস">আন-নূর মটরস</option><option value="বাচ্চু আউটলেট">বাচ্চু আউটলেট</option>
             </select>
             <button type="button" onclick="accExportExcel()" class="bg-emerald-600 text-white font-extrabold rounded-xl px-3 py-2">Excel ডাউনলোড</button>
-            <button type="button" onclick="accExportPdf()" class="bg-slate-800 text-white font-extrabold rounded-xl px-3 py-2">PDF / প্রিন্ট</button>
+            <button type="button" onclick="window.print()" class="bg-slate-800 text-white font-extrabold rounded-xl px-3 py-2">PDF / প্রিন্ট</button>
           </div>
           <div class="border rounded-2xl overflow-x-auto">
             <table class="w-full border-collapse">
-              <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">তারিখ</th><th class="p-2 text-left">খাত</th><th class="p-2 text-left">সংশ্লিষ্ট</th><th class="p-2 text-left">বিবরণ</th><th class="p-2 text-right">টাকা</th></tr></thead>
-              <tbody>
-                ${filtered.length === 0 ? `<tr><td colspan="5" class="p-4 text-center text-slate-400">কোনো ট্রানজেকশন নেই</td></tr>` : filtered.map(r => `
-                  <tr class="border-b"><td class="p-2">${toBn(r.date)}</td><td class="p-2 font-bold">${escHtml(r.head)}</td><td class="p-2">${escHtml(r.entity || '-')}</td><td class="p-2">${escHtml(r.note || '-')}</td><td class="p-2 text-right font-extrabold ${r.side === 'income' ? 'text-emerald-700' : 'text-rose-700'}">${fmtMoney(r.amount)}</td></tr>
-                `).join('')}
-              </tbody>
-              <tfoot><tr class="bg-slate-50 font-black"><td colspan="4" class="p-2 text-right">ফিল্টারকৃত মোট:</td><td class="p-2 text-right">${fmtMoney(filteredSum)}</td></tr></tfoot>
+              <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">তারিখ</th><th class="p-2 text-left">খাত</th><th class="p-2 text-left">বিবরণ</th><th class="p-2 text-right">টাকা</th></tr></thead>
+              <tbody>${rows.map(r => `<tr class="border-b"><td class="p-2">${escHtml(r.date)}</td><td class="p-2 font-bold">${escHtml(r.head)}</td><td class="p-2">${escHtml(r.note || '')}</td><td class="p-2 text-right font-extrabold">${fmtMoney(r.amount)}</td></tr>`).join('')}</tbody>
             </table>
           </div>
         </div>
       `;
     }
 
-    host.innerHTML = `
-      <div class="max-w-7xl mx-auto bg-white rounded-3xl border-2 border-emerald-600 p-5 sm:p-6 space-y-5 shadow-2xl">
+    pageHost.innerHTML = `
+      <div class="bg-white rounded-2xl border-2 border-emerald-600 p-5 space-y-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
           <div>
-            <h2 class="text-xl font-black text-slate-900">একাউন্টস পোর্টাল (হিসাববিভাগ)</h2>
-            <p class="text-xs text-slate-500">দৈনিক শিট, প্যাডি ক্যাশ, ধার/লোন, TVS ব্যাংক হিসাব ও ফিল্টার রিপোর্ট</p>
+            <h2 class="text-xl font-black text-slate-900">একাউন্টস পোর্টাল (বড় স্ক্রিন ট্যাব ভিউ)</h2>
+            <p class="text-xs text-slate-500">${canEditAll ? 'অ্যাডমিন পূর্ণ নিয়ন্ত্রণ সক্রিয়' : 'রিপোর্ট ও লেজার ভিউ'}</p>
           </div>
-          <button type="button" onclick="window.accState.open=false; document.getElementById('accounts-portal-overlay')?.classList.add('hidden');" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-extrabold">বন্ধ করুন ✕</button>
+          <button type="button" onclick="window.accState.open=false; renderAccountsPortal();" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-extrabold">মূল ড্যাশবোর্ডে ফিরুন</button>
         </div>
-
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-          <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300"><div class="text-slate-600 font-bold">নিট ব্যালেন্স</div><div class="text-lg font-black text-emerald-800">${fmtMoney(netBalance)}</div></div>
-          <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-300"><div class="text-slate-600 font-bold">দৈনিক নগদ ক্যাশ</div><div class="text-lg font-black text-blue-800">${fmtMoney(acc.dailyCash)}</div></div>
-          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300"><div class="text-slate-600 font-bold">প্যাডি ক্যাশ</div><div class="text-lg font-black text-amber-800">${fmtMoney(acc.pettyCash)}</div></div>
-          <div class="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-300"><div class="text-slate-600 font-bold">ব্যাংক (TVS + বিশেষ)</div><div class="text-lg font-black text-indigo-800">${fmtMoney(tvsBankTot + skyTot + intTot)}</div></div>
-          <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-300"><div class="text-slate-600 font-bold">মোট ধার / লোন</div><div class="text-lg font-black text-rose-800">${fmtMoney(loanTot)}</div></div>
+          <div class="p-3 rounded-2xl bg-emerald-50 border"><div class="font-bold">নিট ব্যালেন্স</div><div class="text-lg font-black text-emerald-800">${fmtMoney(net)}</div></div>
+          <div class="p-3 rounded-2xl bg-blue-50 border"><div class="font-bold">দৈনিক নগদ ক্যাশ</div><div class="text-lg font-black text-blue-800">${fmtMoney(acc.dailyCash)}</div></div>
+          <div class="p-3 rounded-2xl bg-amber-50 border"><div class="font-bold">প্যাডি ক্যাশ</div><div class="text-lg font-black text-amber-800">${fmtMoney(acc.pettyCash)}</div></div>
+          <div class="p-3 rounded-2xl bg-indigo-50 border"><div class="font-bold">ব্যাংক (TVS + বিশেষ)</div><div class="text-lg font-black text-indigo-800">${fmtMoney(tvsBank + Number(sky) + Number(interest))}</div></div>
+          <div class="p-3 rounded-2xl bg-rose-50 border"><div class="font-bold">মোট ধার / লোন</div><div class="text-lg font-black text-rose-800">${fmtMoney(loans)}</div></div>
         </div>
-
         <div class="flex flex-wrap gap-2">
           ${tabBtn('daily', 'দৈনিক শিট ও নগদ')}
           ${tabBtn('petty', 'প্যাডি ক্যাশ')}
@@ -4920,98 +4779,27 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
           ${tabBtn('banks', 'ব্যাংক হিসাব (TVS)')}
           ${tabBtn('ledger', 'ফিল্টার ও Excel/PDF')}
         </div>
-
-        ${bodyHtml}
+        ${content}
       </div>
     `;
-  }
+  };
 
-  function enhanceOwnerOverviewDailyMonthlyAndDepts() {
-    if (!window.db || !Array.isArray(db.invoices)) return;
-    const mode = window.accState.ownerMode || 'daily';
-    const currentMonth = String(typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10)).slice(0, 7);
-
-    const depts = ['sales', 'service', 'despatch', 'parts', 'installment'];
-    const stats = {};
-    depts.forEach(d => { stats[d] = { income: 0, expense: 0, net: 0 }; });
-
-    db.invoices.forEach(inv => {
-      const dStr = String(inv.date || '');
-      const matchPeriod = mode === 'daily' ? dStr === (typeof TODAY !== 'undefined' ? TODAY : '') : dStr.startsWith(currentMonth);
-      if (!matchPeriod) return;
-      const key = depts.includes(String(inv.dept || '').toLowerCase()) ? String(inv.dept).toLowerCase() : 'sales';
-      const amt = Number(inv.grandTotal || inv.total || 0);
-      stats[key].income += amt;
-    });
-
-    (window.accDB.entries || []).forEach(e => {
-      const dStr = String(e.date || '');
-      const matchPeriod = mode === 'daily' ? dStr === (typeof TODAY !== 'undefined' ? TODAY : '') : dStr.startsWith(currentMonth);
-      if (!matchPeriod) return;
-      const key = depts.includes(String(e.dept || '').toLowerCase()) ? String(e.dept).toLowerCase() : 'sales';
-      if (e.side === 'income') stats[key].income += Number(e.amount) || 0;
-      else stats[key].expense += Number(e.amount) || 0;
-    });
-
-    depts.forEach(d => { stats[d].net = stats[d].income - stats[d].expense; });
-
-    const mainEl = document.querySelector('main') || document.getElementById('app');
-    if (!mainEl || !mainEl.textContent.includes('মালিক ও ম্যানেজমেন্ট সেন্ট্রাল ওভারভিউ')) return;
-
-    let box = document.getElementById('owner-dept-breakdown-card');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'owner-dept-breakdown-card';
-      box.className = 'mt-4 bg-white rounded-2xl border p-4 space-y-3';
-      mainEl.appendChild(box);
-    }
-
-    box.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-sm font-extrabold text-slate-900">ডিপার্টমেন্ট অনুযায়ী ইনকাম, ব্যয় ও নিট লাভ (${mode === 'daily' ? 'দৈনিক' : 'মাসিক'})</h3>
-        <div class="flex gap-1.5">
-          <button type="button" onclick="window.accState.ownerMode='daily'; renderApp();" class="px-3 py-1 rounded-lg text-xs font-extrabold ${mode === 'daily' ? 'bg-slate-900 text-white' : 'bg-slate-100'}">দৈনিক</button>
-          <button type="button" onclick="window.accState.ownerMode='monthly'; renderApp();" class="px-3 py-1 rounded-lg text-xs font-extrabold ${mode === 'monthly' ? 'bg-slate-900 text-white' : 'bg-slate-100'}">মাসিক</button>
-        </div>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-xs border-collapse">
-          <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">ডিপার্টমেন্ট</th><th class="p-2 text-right">ইনকাম</th><th class="p-2 text-right">ব্যয়</th><th class="p-2 text-right">নিট লাভ</th></tr></thead>
-          <tbody>
-            ${depts.map(d => `
-              <tr class="border-b">
-                <td class="p-2 uppercase font-extrabold">${d}</td>
-                <td class="p-2 text-right font-bold text-emerald-700">${fmtMoney(stats[d].income)}</td>
-                <td class="p-2 text-right font-bold text-rose-700">${fmtMoney(stats[d].expense)}</td>
-                <td class="p-2 text-right font-black ${stats[d].net >= 0 ? 'text-blue-800' : 'text-rose-800'}">${fmtMoney(stats[d].net)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
-  }
-
-  function ensureAccountsPortalButton() {
-    const navBar = document.querySelector('header nav, header .overflow-x-auto');
-    if (!navBar || navBar.querySelector('[data-acc-portal="1"]')) return;
+  function ensureHeaderButton() {
+    const nav = document.querySelector('header nav, header .overflow-x-auto');
+    if (!nav || nav.querySelector('[data-acc-full-tab="1"]')) return;
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.dataset.accPortal = '1';
+    btn.dataset.accFullTab = '1';
     btn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shrink-0';
     btn.textContent = 'একাউন্টস পোর্টাল';
-    btn.onclick = () => {
-      window.accState.open = true;
-      renderAccountsPortal();
-    };
-    navBar.appendChild(btn);
+    btn.onclick = () => { window.accState.open = true; renderAccountsPortal(); };
+    nav.appendChild(btn);
   }
 
   const prevRender = window.renderApp;
   window.renderApp = function () {
     if (typeof prevRender === 'function') prevRender();
-    ensureAccountsPortalButton();
-    enhanceOwnerOverviewDailyMonthlyAndDepts();
+    ensureHeaderButton();
     if (window.accState.open) renderAccountsPortal();
   };
 
@@ -5020,3 +4808,4 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
 </script>
 </body>
 </html>
+  
