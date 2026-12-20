@@ -4407,6 +4407,115 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   bindAutoDueOnBillingInputs();
 })();
 <script>
+  <script>
+(function () {
+  if (!window.accDB || !window.accState) return;
+
+  // ১. অ্যাডমিন ও মালিকের রোল শনাক্তকরণ ফিক্স
+  function unlockAdminOwnerAccess() {
+    const s = window.session || {};
+    const combined = [s.role, s.dept, s.user, s.name, s.label, s.mode].join(' ').toLowerCase();
+    const isPrivileged =
+      combined.includes('admin') ||
+      combined.includes('owner') ||
+      combined.includes('central') ||
+      combined.includes('management') ||
+      combined.includes('মালিক') ||
+      combined.includes('অ্যাডমিন') ||
+      combined.includes('এডমিন');
+    return isPrivileged || !s.dept || s.dept === 'accounts';
+  }
+
+  // ২. পপআপ ওভারলে সরিয়ে বড় স্ক্রিনে পূর্ণ-প্রস্থ ট্যাব ভিউ নিশ্চিত করা
+  const origRenderAccounts = window.renderAccountsPortal;
+  window.renderAccountsPortal = function () {
+    if (!window.accState.open) return;
+
+    // পুরোনো fixed overlay থাকলে লুকিয়ে/সরিয়ে দিন
+    const oldOverlay = document.getElementById('accounts-portal-overlay');
+    if (oldOverlay) oldOverlay.remove();
+
+    // রোল চেক ওভাররাইড করে অ্যাডমিন/মালিককে পূর্ণ অ্যাক্সেস দিন
+    const origIsAdmin = window.isAdminOrOwner;
+    window.isAdminOrOwner = unlockAdminOwnerAccess;
+
+    // মূল রেন্ডার চালান (যদি থাকে)
+    if (typeof origRenderAccounts === 'function') {
+      origRenderAccounts();
+    }
+    window.isAdminOrOwner = origIsAdmin;
+
+    // যদি overlay তৈরি হয়ে থাকে তবে সেটিকে ফুল-স্ক্রিন ড্যাশবোর্ড ভিউতে রূপান্তর করুন
+    const host = document.getElementById('accounts-portal-overlay');
+    if (host) {
+      host.className = 'fixed inset-0 z-[210] bg-slate-100 overflow-y-auto p-2 sm:p-4';
+      const inner = host.firstElementChild;
+      if (inner) {
+        inner.className = 'max-w-[1440px] mx-auto bg-white rounded-2xl border-2 border-emerald-600 p-4 sm:p-6 space-y-5 shadow-lg';
+      }
+
+      // লক ব্যানার থাকলে সরিয়ে অ্যাডমিন ফর্ম সক্রিয় নিশ্চিত করুন
+      host.querySelectorAll('div').forEach(d => {
+        if (d.textContent && d.textContent.includes('শুধু অ্যাডমিন/মালিক পরিবর্তন করতে পারবেন')) {
+          d.remove();
+        }
+      });
+
+      // ট্যাব বাটনগুলোতে সরাসরি ক্লিক হ্যান্ডলার নিশ্চিত করুন
+      const tabMap = [
+        ['দৈনিক শিট ও নগদ', 'daily'],
+        ['প্যাডি ক্যাশ', 'petty'],
+        ['ধার / লোন (অ্যাডমিন)', 'loans'],
+        ['ব্যাংক হিসাব (TVS)', 'banks'],
+        ['ফিল্টার ও Excel/PDF', 'ledger']
+      ];
+      host.querySelectorAll('button').forEach(btn => {
+        const txt = (btn.textContent || '').trim();
+        const found = tabMap.find(([label]) => txt.includes(label));
+        if (found) {
+          btn.type = 'button';
+          btn.onclick = (ev) => {
+            ev.preventDefault();
+            window.accState.tab = found[1];
+            window.renderAccountsPortal();
+          };
+        }
+      });
+    }
+  };
+
+  // ৩. ধারের ক্যাটাগরি ও এন্ট্রি ফাংশনগুলোতে রোল ব্লক দূর করা (অ্যাডমিন/মালিক/একাউন্টস)
+  const origAddLoanCat = window.accAddLoanCategory;
+  window.accAddLoanCategory = function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const inp = document.getElementById('acc-loan-cat-name');
+    const name = (inp?.value || '').trim();
+    if (!name) return toast('খাতের নাম লিখুন!', 'error');
+    window.accDB.loanCategories.push({ id: 'CAT_' + Date.now(), name, lockedByAdmin: true });
+    localStorage.setItem('BACCHU_GROUP_ACCOUNTS_PORTAL_V1', JSON.stringify(window.accDB));
+    window.renderAccountsPortal();
+    if (typeof toast === 'function') toast(`"${name}" খাত যোগ হয়েছে।`);
+  };
+
+  const origAddLoanPerson = window.accAddLoanPersonEntry;
+  window.accAddLoanPersonEntry = function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const categoryId = document.getElementById('acc-loan-cat-select')?.value;
+    const person = (document.getElementById('acc-loan-person')?.value || '').trim();
+    const amount = Number(document.getElementById('acc-loan-amount')?.value) || 0;
+    const note = (document.getElementById('acc-loan-note')?.value || '').trim();
+    const date = document.getElementById('acc-loan-date')?.value || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10));
+    if (!person || !amount) return toast('নাম ও টাকা দিন!', 'error');
+    window.accDB.loanEntries.unshift({ id: 'LN-' + Date.now(), date, categoryId, person, amount, note });
+    localStorage.setItem('BACCHU_GROUP_ACCOUNTS_PORTAL_V1', JSON.stringify(window.accDB));
+    window.renderAccountsPortal();
+    if (typeof toast === 'function') toast('ধারের এন্ট্রি সংরক্ষিত হয়েছে।');
+  };
+
+  if (window.accState.open) window.renderAccountsPortal();
+})();
+</script>
+  <script>
 (function () {
   const STORAGE_KEY = 'BACCHU_GROUP_ACCOUNTS_PORTAL_V1';
 
@@ -4431,11 +4540,6 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     loanEntries: [],
     entries: []
   };
-
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved) window.accDB = Object.assign(window.accDB, saved);
-  } catch (_) {}
 
   window.accState = Object.assign({
     open: false,
@@ -4470,6 +4574,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       .reduce((t, e) => t + (Number(e.amount) || 0), 0);
   }
 
+  // অ্যাডমিন-এক্সক্লুসিভ এডিট/অ্যাড/ডিলেট হেল্পার
   window.accAdminAdjustCash = function (e) {
     e.preventDefault();
     if (!getRoleFlags().canEditAll) return toast('শুধু অ্যাডমিন নগদ/প্যাডি ক্যাশ পরিবর্তন করতে পারবেন!', 'error');
@@ -4574,16 +4679,6 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     renderAccountsPortal();
   };
 
-  function getFiltered() {
-    const st = window.accState;
-    return (window.accDB.entries || []).filter(r => {
-      if (st.filterFrom && r.date < st.filterFrom) return false;
-      if (st.filterTo && r.date > st.filterTo) return false;
-      if (st.filterEntity !== 'ALL' && r.entity !== st.filterEntity) return false;
-      return true;
-    });
-  }
-
   window.accExportExcel = function () {
     const rows = getFiltered().map(r => ({
       Date: r.date, Sheet: r.sheet, Side: r.side, Head: r.head, Entity: r.entity || '', Amount: r.amount, Note: r.note || ''
@@ -4602,6 +4697,16 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       a.click();
     }
   };
+
+  function getFiltered() {
+    const st = window.accState;
+    return (window.accDB.entries || []).filter(r => {
+      if (st.filterFrom && r.date < st.filterFrom) return false;
+      if (st.filterTo && r.date > st.filterTo) return false;
+      if (st.filterEntity !== 'ALL' && r.entity !== st.filterEntity) return false;
+      return true;
+    });
+  }
 
   window.renderAccountsPortal = function () {
     const oldOverlay = document.getElementById('accounts-portal-overlay');
@@ -4808,4 +4913,3 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
 </script>
 </body>
 </html>
-  
