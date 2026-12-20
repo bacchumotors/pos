@@ -3759,10 +3759,11 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   </script>
 <script>
 (function () {
-  const TI_DRAFT_KEY = 'BACCHU_GROUP_TI_DRAFT_V10';
+  const TI_DRAFT_KEY = 'BACCHU_GROUP_TI_DRAFT_V11';
   const REQUIRED_TI_HEADERS = ['Model', 'Qty', 'Chassis No.', 'Engine No.', 'Colour', 'DP'];
   let tiDraftRows = [];
   let tiPendingConfirm = null;
+  let manualTiCategoryFilter = 'ALL';
 
   function showTiSuccessModal(title, subtitle) {
     const root = document.getElementById('modal-root');
@@ -3785,17 +3786,12 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const totalDp = ch.items.reduce((s, it) => s + (Number(it.costPrice || 0) * Number(it.qty || 0)), 0);
     const labelNo = ch.companyChallanNo || ch.tiNo;
 
-    if (typeof acceptChallan === 'function') {
-      acceptChallan(tiNo);
-    }
+    if (typeof acceptChallan === 'function') acceptChallan(tiNo);
     if (typeof saveDB === 'function') saveDB();
     renderApp();
 
     setTimeout(() => {
-      showTiSuccessModal(
-        'TI Successful!',
-        `${labelNo} চালানটি সফলভাবে গ্রহণ ও স্টকে ইন হয়েছে। মোট DP: ${fmtMoney(totalDp)}`
-      );
+      showTiSuccessModal('TI Successful!', `${labelNo} চালানটি সফলভাবে গ্রহণ ও স্টকে ইন হয়েছে। মোট DP: ${fmtMoney(totalDp)}`);
     }, 40);
   }
   window.confirmAcceptChallanWithPopup = confirmAcceptChallanWithPopup;
@@ -3822,19 +3818,11 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         const seq = currentBikes.length + i + 1;
         db.stock.push({
           id: `SEED-${srId}-${Date.now()}-${seq}`,
-          showroom: srId,
-          code: tpl.code,
-          brand: tpl.brand,
-          category: 'Bike',
-          cc: tpl.cc,
-          name: tpl.name,
-          color: tpl.color,
+          showroom: srId, code: tpl.code, brand: tpl.brand, category: 'Bike', cc: tpl.cc,
+          name: tpl.name, color: tpl.color,
           chassis: `BG${srId.replace('-', '')}${sIdx}${String(seq).padStart(5, '0')}`,
           engine: `EG${srId.replace('-', '')}${sIdx}${String(seq).padStart(5, '0')}`,
-          qty: 1,
-          costPrice: tpl.costPrice,
-          sellPrice: tpl.sellPrice,
-          isUsed: false
+          qty: 1, costPrice: tpl.costPrice, sellPrice: tpl.sellPrice, isUsed: false
         });
         added = true;
       }
@@ -3850,10 +3838,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     }
     for (let i = 0; i < REQUIRED_TI_HEADERS.length; i++) {
       if (headerRow[i] !== REQUIRED_TI_HEADERS[i]) {
-        return {
-          ok: false,
-          reason: `কলাম ${i + 1} অবশ্যই "${REQUIRED_TI_HEADERS[i]}" হতে হবে (পাওয়া গেছে: "${headerRow[i] || 'খালি'}")`
-        };
+        return { ok: false, reason: `কলাম ${i + 1} অবশ্যই "${REQUIRED_TI_HEADERS[i]}" হতে হবে` };
       }
     }
     return { ok: true };
@@ -3875,7 +3860,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     rows.forEach((r, i) => {
       const ch = String(r.chassis || '').trim().toUpperCase();
       if (!ch) return;
-      if (seenDraft.has(ch)) issues.push(`রো ${i + 1}: "${ch}" লিস্টের ভেতরেই ডুপ্লিকেট (আগে রো ${seenDraft.get(ch) + 1}-এ আছে)`);
+      if (seenDraft.has(ch)) issues.push(`রো ${i + 1}: "${ch}" লিস্টের ভেতরেই ডুপ্লিকেট`);
       else seenDraft.set(ch, i);
       if (existingStockChassis.has(ch)) issues.push(`রো ${i + 1}: "${ch}" ইতিমধ্যে শোরুম স্টকে আছে`);
       if (pendingChallanChassis.has(ch)) issues.push(`রো ${i + 1}: "${ch}" পেন্ডিং চালান (${pendingChallanChassis.get(ch)})-এ আছে`);
@@ -4009,48 +3994,68 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     }, 40);
   };
 
+  function getFilteredManualCatalog(srId, catFilter) {
+    const allowedBrands = srId === 'SW-03' ? ['SUZUKI'] : ['TVS'];
+    return (db.catalog || []).filter(c => {
+      if (c.category === 'Service') return false;
+      if (catFilter !== 'ALL' && c.category !== catFilter) return false;
+      if (c.category === 'Bike') return allowedBrands.includes(c.brand);
+      return c.brand === 'General' || allowedBrands.includes(c.brand);
+    });
+  }
+
+  window.refreshManualTiItems = function () {
+    const srId = document.getElementById('ch-to-sr')?.value || 'BM-01';
+    const catFilter = document.getElementById('ch-cat-filter')?.value || manualTiCategoryFilter || 'ALL';
+    manualTiCategoryFilter = catFilter;
+    const sel = document.getElementById('ch-item-code');
+    if (!sel) return;
+    const items = getFilteredManualCatalog(srId, catFilter);
+    sel.innerHTML = items.map(c => `<option value="${c.code}">[${escHtml(c.brand)} • ${escHtml(c.category)}] ${escHtml(c.name)}</option>`).join('');
+  };
+
   const origRenderChallan = window.renderChallanDispatchSection;
   window.renderChallanDispatchSection = function () {
     const qtySum = tiDraftRows.reduce((s, r) => s + Number(r.qty || 0), 0);
     const dpSum = tiDraftRows.reduce((s, r) => s + (Number(r.costPrice || 0) * Number(r.qty || 0)), 0);
     const dupIssues = findDuplicateChassisReasons(tiDraftRows);
     const dupChassisSet = new Set(dupIssues.map(msg => (msg.match(/"([^"]+)"/) || [])[1]).filter(Boolean));
+    const baseManual = origRenderChallan ? origRenderChallan() : '';
 
-    return `
-      <div class="space-y-5">
-        <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-600 p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-            <div>
-              <h2 class="text-lg font-extrabold text-slate-900">Excel চালান আপলোড, প্রিভিউ ও শোরুমে TI প্রেরণ</h2>
-              <p class="text-xs text-slate-500">কঠোর ফরমেট: <b>Model, Qty, Chassis No., Engine No., Colour, DP</b> • ডুপ্লিকেট চেসিস ব্লক</p>
-            </div>
-            <button onclick="downloadTiExcelTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">স্যাম্পল Excel ডাউনলোড</button>
+    const excelCard = `
+      <div class="bg-white rounded-2xl shadow-sm border-2 border-blue-600 p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">Excel চালান আপলোড, প্রিভিউ ও শোরুমে TI প্রেরণ</h2>
+            <p class="text-xs text-slate-500">কঠোর ফরমেট: <b>Model, Qty, Chassis No., Engine No., Colour, DP</b> • ডুপ্লিকেট চেসিস ব্লক</p>
           </div>
-          ${dupIssues.length ? `<div class="p-3.5 rounded-xl bg-rose-50 border-2 border-rose-500 text-rose-900 text-xs font-bold space-y-1"><div>🚫 ডুপ্লিকেট চেসিস ব্লক:</div>${dupIssues.map(m => `<div>• ${escHtml(m)}</div>`).join('')}</div>` : ''}
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <select id="ti-excel-showroom" class="border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-slate-50">
-              ${db.showrooms.map(s => `<option value="${s.id}">${s.id} — ${escHtml(s.name)}</option>`).join('')}
-            </select>
-            <input id="ti-excel-company-no" placeholder="কোম্পানি চালান নং (যেমন: CH-2026-88) *" class="border border-slate-300 rounded-xl px-3 py-2.5 font-mono uppercase font-bold" />
-            <input type="file" accept=".xlsx,.xls" onchange="handleTiExcelUpload(event)" class="border-2 border-dashed border-blue-500 rounded-xl px-3 py-2 font-bold bg-blue-50/50" />
-          </div>
-          <div class="overflow-x-auto border rounded-xl">
-            <table class="w-full text-xs border-collapse">
-              <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">Model</th><th class="p-2 text-center w-16">Qty</th><th class="p-2 text-left">Chassis No.</th><th class="p-2 text-left">Engine No.</th><th class="p-2 text-left">Colour</th><th class="p-2 text-right w-32">DP (৳)</th><th class="p-2 text-center w-12"></th></tr></thead>
-              <tbody>
-                ${tiDraftRows.length === 0 ? `<tr><td colspan="7" class="p-5 text-center text-slate-400">সঠিক ফরমেটের Excel ফাইল আপলোড করলে এখানে লিস্ট দেখাবে</td></tr>` : tiDraftRows.map((r, i) => {
-                  const isDup = r.chassis && dupChassisSet.has(String(r.chassis).toUpperCase());
-                  return `<tr class="border-b ${isDup ? 'bg-rose-50' : ''}"><td class="p-1.5 font-bold">${escHtml(r.name)}</td><td class="p-1.5 text-center font-bold">${toBn(r.qty)}</td><td class="p-1.5"><input value="${escHtml(r.chassis)}" onchange="updateTiDraftCell(${i},'chassis',this.value)" class="w-full border ${isDup ? 'border-rose-500 bg-rose-100 text-rose-950 font-extrabold' : ''} rounded px-2 py-1 font-mono uppercase" /></td><td class="p-1.5"><input value="${escHtml(r.engine)}" onchange="updateTiDraftCell(${i},'engine',this.value)" class="w-full border rounded px-2 py-1 font-mono uppercase" /></td><td class="p-1.5"><input value="${escHtml(r.color)}" onchange="updateTiDraftCell(${i},'color',this.value)" class="w-full border rounded px-2 py-1" /></td><td class="p-1.5 text-right"><input type="number" value="${r.costPrice}" onchange="updateTiDraftCell(${i},'costPrice',this.value)" class="w-28 border rounded px-2 py-1 text-right font-bold" /></td><td class="p-1.5 text-center"><button onclick="removeTiDraftRow(${i})" class="text-rose-600 font-bold">✕</button></td></tr>`;
-                }).join('')}
-              </tbody>
-              ${tiDraftRows.length ? `<tfoot><tr class="bg-blue-50 font-extrabold"><td class="p-2 text-right">মোট:</td><td class="p-2 text-center">${toBn(qtySum)}</td><td colspan="3" class="p-2 text-right text-blue-950">মোট DP Amount:</td><td class="p-2 text-right text-blue-950">${fmtMoney(dpSum)}</td><td></td></tr></tfoot>` : ''}
-            </table>
-          </div>
-          <button onclick="openTiDispatchConfirmModal()" ${dupIssues.length ? 'disabled' : ''} class="w-full py-3.5 rounded-xl ${dupIssues.length ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-700 hover:bg-blue-800'} text-white text-sm font-extrabold shadow">সব চেক করা হয়েছে — সেভ ও কনফার্ম করে TI পাঠান (মোট DP: ${fmtMoney(dpSum)})</button>
+          <button onclick="downloadTiExcelTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">স্যাম্পল Excel ডাউনলোড</button>
         </div>
-        ${origRenderChallan ? origRenderChallan() : ''}
+        ${dupIssues.length ? `<div class="p-3.5 rounded-xl bg-rose-50 border-2 border-rose-500 text-rose-900 text-xs font-bold space-y-1"><div>🚫 ডুপ্লিকেট চেসিস ব্লক:</div>${dupIssues.map(m => `<div>• ${escHtml(m)}</div>`).join('')}</div>` : ''}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <select id="ti-excel-showroom" class="border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-slate-50">
+            ${db.showrooms.map(s => `<option value="${s.id}">${s.id} — ${escHtml(s.name)}</option>`).join('')}
+          </select>
+          <input id="ti-excel-company-no" placeholder="কোম্পানি চালান নং (যেমন: CH-2026-88) *" class="border border-slate-300 rounded-xl px-3 py-2.5 font-mono uppercase font-bold" />
+          <input type="file" accept=".xlsx,.xls" onchange="handleTiExcelUpload(event)" class="border-2 border-dashed border-blue-500 rounded-xl px-3 py-2 font-bold bg-blue-50/50" />
+        </div>
+        <div class="overflow-x-auto border rounded-xl">
+          <table class="w-full text-xs border-collapse">
+            <thead><tr class="bg-slate-100 border-b"><th class="p-2 text-left">Model</th><th class="p-2 text-center w-16">Qty</th><th class="p-2 text-left">Chassis No.</th><th class="p-2 text-left">Engine No.</th><th class="p-2 text-left">Colour</th><th class="p-2 text-right w-32">DP (৳)</th><th class="p-2 text-center w-12"></th></tr></thead>
+            <tbody>
+              ${tiDraftRows.length === 0 ? `<tr><td colspan="7" class="p-5 text-center text-slate-400">সঠিক ফরমেটের Excel ফাইল আপলোড করলে এখানে লিস্ট দেখাবে</td></tr>` : tiDraftRows.map((r, i) => {
+                const isDup = r.chassis && dupChassisSet.has(String(r.chassis).toUpperCase());
+                return `<tr class="border-b ${isDup ? 'bg-rose-50' : ''}"><td class="p-1.5 font-bold">${escHtml(r.name)}</td><td class="p-1.5 text-center font-bold">${toBn(r.qty)}</td><td class="p-1.5"><input value="${escHtml(r.chassis)}" onchange="updateTiDraftCell(${i},'chassis',this.value)" class="w-full border ${isDup ? 'border-rose-500 bg-rose-100 text-rose-950 font-extrabold' : ''} rounded px-2 py-1 font-mono uppercase" /></td><td class="p-1.5"><input value="${escHtml(r.engine)}" onchange="updateTiDraftCell(${i},'engine',this.value)" class="w-full border rounded px-2 py-1 font-mono uppercase" /></td><td class="p-1.5"><input value="${escHtml(r.color)}" onchange="updateTiDraftCell(${i},'color',this.value)" class="w-full border rounded px-2 py-1" /></td><td class="p-1.5 text-right"><input type="number" value="${r.costPrice}" onchange="updateTiDraftCell(${i},'costPrice',this.value)" class="w-28 border rounded px-2 py-1 text-right font-bold" /></td><td class="p-1.5 text-center"><button onclick="removeTiDraftRow(${i})" class="text-rose-600 font-bold">✕</button></td></tr>`;
+              }).join('')}
+            </tbody>
+            ${tiDraftRows.length ? `<tfoot><tr class="bg-blue-50 font-extrabold"><td class="p-2 text-right">মোট:</td><td class="p-2 text-center">${toBn(qtySum)}</td><td colspan="3" class="p-2 text-right text-blue-950">মোট DP Amount:</td><td class="p-2 text-right text-blue-950">${fmtMoney(dpSum)}</td><td></td></tr></tfoot>` : ''}
+          </table>
+        </div>
+        <button onclick="openTiDispatchConfirmModal()" ${dupIssues.length ? 'disabled' : ''} class="w-full py-3.5 rounded-xl ${dupIssues.length ? 'bg-slate-400 cursor-not-allowed' : 'bg-blue-700 hover:bg-blue-800'} text-white text-sm font-extrabold shadow">সব চেক করা হয়েছে — সেভ ও কনফার্ম করে TI পাঠান (মোট DP: ${fmtMoney(dpSum)})</button>
       </div>
     `;
+
+    return `<div class="space-y-5">${excelCard}${baseManual}</div>`;
   };
 
   window.openAcceptChallanConfirmModal = function (tiNo) {
@@ -4082,7 +4087,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     return baseHtml.replace(/onclick="acceptChallan\('([^']+)'\)"/g, "onclick=\"openAcceptChallanConfirmModal('$1')\"");
   };
 
-  // ৩৬০° চেসিস কিস্তি চেক (সার্ভিস / ডেসপাস / পার্টস বিলিংয়ে চেসিস বসালে অটো দেখায়)
+  // ৩৬০° কিস্তি চেক কার্ড
   function buildChassis360InstallmentCard(chassisRaw) {
     const q = String(chassisRaw || '').trim().toUpperCase();
     if (q.length < 4) return '';
@@ -4097,30 +4102,92 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const isInstallment = instInv.saleType === 'Installment' || Number(instInv.due || 0) > 0;
 
     return `
-      <div class="p-3.5 rounded-2xl border-2 ${isInstallment ? 'border-rose-400 bg-rose-50/90' : 'border-emerald-400 bg-emerald-50/80'} text-xs space-y-1.5">
+      <div class="p-3 rounded-2xl border-2 ${isInstallment ? 'border-rose-400 bg-rose-50/90' : 'border-emerald-400 bg-emerald-50/80'} text-xs space-y-1.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-extrabold ${isInstallment ? 'text-rose-950' : 'text-emerald-950'}">
-            🔎 ৩৬০° চেসিস রেকর্ড পাওয়া গেছে (${escHtml(instInv.memoNo)})
-          </span>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isInstallment ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">
-            ${isInstallment ? 'কিস্তি / বাকি আছে' : 'ক্যাশ / পরিশোধিত'}
-          </span>
+          <span class="font-extrabold ${isInstallment ? 'text-rose-950' : 'text-emerald-950'}">🔎 ৩৬০° চেসিস রেকর্ড (${escHtml(instInv.memoNo)})</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isInstallment ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">${isInstallment ? 'কিস্তি / বাকি আছে' : 'ক্যাশ / পরিশোধিত'}</span>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2.5 rounded-xl border">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-2 rounded-xl border">
           <div><span class="text-[10px] text-slate-500 block">লাস্ট কিস্তি পরিশোধ</span><b>${lastRec ? `${toBn(lastRec.date)} (${fmtMoney(lastRec.amount)})` : '-'}</b></div>
           <div><span class="text-[10px] text-slate-500 block">পরবর্তী কিস্তি</span><b class="text-blue-800">${instInv.due > 0 ? fmtMoney(instInv.monthlyInst || 0) : '৳ ০'}</b></div>
           <div><span class="text-[10px] text-slate-500 block">মোট বাকি</span><b class="text-rose-700">${fmtMoney(instInv.due || 0)}</b></div>
           <div><span class="text-[10px] text-slate-500 block">পরবর্তী কিস্তির ডেট</span><b class="text-amber-800">${instInv.due > 0 ? toBn(instInv.nextDueDate || '-') : 'নেই'}</b></div>
         </div>
-        <div class="text-[11px] text-slate-700"><b>ক্রেতা:</b> ${escHtml(formatBilingualName(instInv))} • <b>মোবাইল:</b> ${escHtml(instInv.custPhone || '-')} • <b>মোট বিল হিস্ট্রি:</b> ${toBn(matched.length)} টি</div>
+        <div class="text-[11px] text-slate-700"><b>ক্রেতা:</b> ${escHtml(formatBilingualName(instInv))} • <b>মোবাইল:</b> ${escHtml(instInv.custPhone || '-')} • <b>মোট বিল:</b> ${toBn(matched.length)} টি</div>
       </div>
     `;
+  }
+
+  function enhanceSalesChassisList() {
+    const modelSel = document.getElementById('pos-model-select');
+    const chassisInp = document.getElementById('pos-chassis-input');
+    if (!modelSel || !chassisInp || !session?.showroomId) return;
+
+    const bikes = (db.stock || []).filter(s =>
+      s.showroom === session.showroomId &&
+      s.category === 'Bike' &&
+      Number(s.qty) > 0 &&
+      (!modelSel.value || s.code === modelSel.value)
+    );
+
+    let panel = document.getElementById('model-all-chassis-panel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'model-all-chassis-panel';
+      panel.className = 'mt-2 p-2 rounded-xl bg-white border border-blue-200 text-[11px]';
+      chassisInp.parentElement.appendChild(panel);
+    }
+
+    if (!bikes.length) {
+      panel.innerHTML = '<span class="text-slate-400">এই মডেলের কোনো চেসিস স্টকে নেই</span>';
+      return;
+    }
+
+    panel.innerHTML = `
+      <div class="font-bold text-blue-950 mb-1">স্টকে থাকা চেসিসসমূহ (${toBn(bikes.length)} টি — ক্লিক করে সিলেক্ট করুন):</div>
+      <div class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+        ${bikes.map(b => `
+          <button type="button" onclick="selectChassisFromChip('${escHtml(b.chassis)}')" class="px-2 py-1 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-600 hover:text-white font-mono font-bold transition">
+            ${escHtml(b.chassis)} <span class="font-sans text-[10px] opacity-80">(${escHtml(b.color)})</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  window.selectChassisFromChip = function (chassisNo) {
+    const inp = document.getElementById('pos-chassis-input');
+    if (!inp) return;
+    inp.value = chassisNo;
+    if (typeof handleSmartChassisInput === 'function') handleSmartChassisInput(chassisNo);
+  };
+
+  function enhanceManualTiForm() {
+    const srSel = document.getElementById('ch-to-sr');
+    const itemSel = document.getElementById('ch-item-code');
+    if (!srSel || !itemSel || document.getElementById('ch-cat-filter')) return;
+
+    const filterBox = document.createElement('div');
+    filterBox.className = 'sm:col-span-2 flex flex-wrap items-center gap-2 text-xs';
+    filterBox.innerHTML = `
+      <label class="font-bold text-slate-700">ক্যাটাগরি ফিল্টার:</label>
+      <select id="ch-cat-filter" onchange="refreshManualTiItems()" class="border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50">
+        <option value="ALL">সব (Bike / Parts / Merch)</option>
+        <option value="Bike">শুধু বাইক (TVS / SUZUKI)</option>
+        <option value="Parts">শুধু পার্টস (Parts)</option>
+        <option value="Merchandiser">শুধু মার্চেন্ডাইজার (Merchandiser)</option>
+      </select>
+    `;
+    srSel.parentElement.prepend(filterBox);
+    srSel.setAttribute('onchange', 'refreshManualTiItems()');
+    refreshManualTiItems();
   }
 
   function attachLiveChassis360Listeners() {
     const inputs = [
       document.getElementById('pos-srv-chassis'),
-      document.getElementById('dsp-chassis')
+      document.getElementById('dsp-chassis'),
+      document.getElementById('pos-parts-chassis')
     ].filter(Boolean);
 
     inputs.forEach(inp => {
@@ -4133,9 +4200,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         box.className = 'sm:col-span-2 mt-1';
         inp.parentElement.appendChild(box);
       }
-      const update = () => {
-        box.innerHTML = buildChassis360InstallmentCard(inp.value);
-      };
+      const update = () => { box.innerHTML = buildChassis360InstallmentCard(inp.value); };
       inp.addEventListener('input', update);
       inp.addEventListener('change', update);
       update();
@@ -4146,7 +4211,16 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   window.renderApp = function () {
     origRenderApp();
 
-    // ট্যাব বারের "চালান / TI গ্রহণ" বাটনে Pending সংখ্যা ব্যাজ
+    // আয়ের খাতের ঘর আরও ছোট/কম্প্যাক্ট করা
+    const revSelect = document.getElementById('pos-revenue-code');
+    if (revSelect && revSelect.parentElement) {
+      revSelect.parentElement.className = 'px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 flex items-center gap-2';
+      const lbl = revSelect.parentElement.querySelector('label');
+      if (lbl) lbl.className = 'text-[11px] font-extrabold text-amber-950 shrink-0';
+      revSelect.className = 'flex-1 bg-white border border-amber-400 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-900';
+    }
+
+    // ট্যাব বারে TI Pending সংখ্যা ব্যাজ
     const pendingCount = (db.challans || []).filter(c => c.toShowroom === session?.showroomId && c.status !== 'Accepted').length;
     const navButtons = document.querySelectorAll('header nav button, header .overflow-x-auto button');
     navButtons.forEach(btn => {
@@ -4162,6 +4236,8 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       }
     });
 
+    enhanceSalesChassisList();
+    enhanceManualTiForm();
     attachLiveChassis360Listeners();
   };
 
@@ -4184,6 +4260,218 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   };
 
   seedTestStockForAllShowrooms();
+  if (typeof renderApp === 'function') renderApp();
+})();
+</script>
+  <script>
+(function () {
+  function renderDeptChassis360Page() {
+    const root = document.getElementById('app') || document.getElementById('main-content') || document.querySelector('main');
+    if (!root) return false;
+
+    const qInput = document.getElementById('dept-c360-query');
+    const query = (qInput ? qInput.value : (window.__deptC360Query || '')).trim().toUpperCase();
+    window.__deptC360Query = query;
+
+    const stockMatches = query.length >= 2
+      ? (db.stock || []).filter(s =>
+          String(s.chassis || '').toUpperCase().includes(query) ||
+          String(s.engine || '').toUpperCase().includes(query)
+        )
+      : [];
+
+    const invoiceMatches = query.length >= 2
+      ? (db.invoices || []).filter(inv => {
+          const hitHeader =
+            String(inv.memoNo || '').toUpperCase().includes(query) ||
+            String(inv.chassis || '').toUpperCase().includes(query) ||
+            String(inv.engine || '').toUpperCase().includes(query);
+          const hitItems = (inv.items || []).some(it =>
+            String(it.chassis || '').toUpperCase().includes(query) ||
+            String(it.engine || '').toUpperCase().includes(query)
+          );
+          return hitHeader || hitItems;
+        })
+      : [];
+
+    const primaryInv = invoiceMatches.find(i => i.saleType === 'Installment' || Number(i.due || 0) > 0) || invoiceMatches[0] || null;
+    const receipts = primaryInv?.receipts || [];
+    const lastReceipt = receipts.length ? receipts[receipts.length - 1] : null;
+    const hasDue = primaryInv && (primaryInv.saleType === 'Installment' || Number(primaryInv.due || 0) > 0);
+
+    const summaryCard = primaryInv ? `
+      <div class="p-4 rounded-2xl border-2 ${hasDue ? 'border-rose-400 bg-rose-50' : 'border-emerald-400 bg-emerald-50'} space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-extrabold text-slate-900">গাড়ি ও কিস্তি স্ট্যাটাস — ${escHtml(formatBilingualName(primaryInv))}</div>
+            <div class="text-xs text-slate-600">মোবাইল: <b>${escHtml(primaryInv.custPhone || '-')}</b> • শোরুম: <b>${escHtml(primaryInv.showroomId || '-')}</b> • মূল ম্যামো: <b>${escHtml(primaryInv.memoNo)}</b></div>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-extrabold ${hasDue ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">
+            ${hasDue ? 'কিস্তি / বাকি চালু' : 'ক্যাশ / পরিশোধিত'}
+          </span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="bg-white p-3 rounded-xl border">
+            <span class="text-[11px] text-slate-500 block">লাস্ট কিস্তি পরিশোধ</span>
+            <b class="text-slate-900">${lastReceipt ? `${toBn(lastReceipt.date)} (${fmtMoney(lastReceipt.amount)})` : '-'}</b>
+          </div>
+          <div class="bg-white p-3 rounded-xl border">
+            <span class="text-[11px] text-slate-500 block">পরবর্তী কিস্তি</span>
+            <b class="text-blue-800">${hasDue ? fmtMoney(primaryInv.monthlyInst || 0) : '৳ ০'}</b>
+          </div>
+          <div class="bg-white p-3 rounded-xl border">
+            <span class="text-[11px] text-slate-500 block">মোট বাকি</span>
+            <b class="text-rose-700">${fmtMoney(primaryInv.due || 0)}</b>
+          </div>
+          <div class="bg-white p-3 rounded-xl border">
+            <span class="text-[11px] text-slate-500 block">পরবর্তী কিস্তির ডেট</span>
+            <b class="text-amber-800">${hasDue ? toBn(primaryInv.nextDueDate || '-') : 'নেই'}</b>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
+    const stockSection = stockMatches.length ? `
+      <div class="bg-white rounded-2xl border p-4 space-y-2">
+        <h3 class="text-sm font-extrabold text-slate-900">স্টক / TI রেকর্ড (${toBn(stockMatches.length)} টি)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b">
+                <th class="p-2 text-left">শোরুম</th>
+                <th class="p-2 text-left">মডেল</th>
+                <th class="p-2 text-left">চেসিস</th>
+                <th class="p-2 text-left">ইঞ্জিন</th>
+                <th class="p-2 text-center">স্টক Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${stockMatches.map(s => `
+                <tr class="border-b">
+                  <td class="p-2 font-bold">${escHtml(s.showroom)}</td>
+                  <td class="p-2">${escHtml(s.name)} (${escHtml(s.color || '-')})</td>
+                  <td class="p-2 font-mono">${escHtml(s.chassis || '-')}</td>
+                  <td class="p-2 font-mono">${escHtml(s.engine || '-')}</td>
+                  <td class="p-2 text-center font-bold">${toBn(s.qty || 0)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : '';
+
+    const memoSection = `
+      <div class="bg-white rounded-2xl border p-4 space-y-2">
+        <h3 class="text-sm font-extrabold text-slate-900">সকল ম্যামো ও লেনদেন (${toBn(invoiceMatches.length)} টি)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b">
+                <th class="p-2 text-left">ম্যামো নং</th>
+                <th class="p-2 text-left">তারিখ</th>
+                <th class="p-2 text-left">ডিপার্টমেন্ট</th>
+                <th class="p-2 text-left">ক্রেতা</th>
+                <th class="p-2 text-right">মোট</th>
+                <th class="p-2 text-right">বাকি</th>
+                <th class="p-2 text-center">প্রিন্ট</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${invoiceMatches.length === 0 ? `
+                <tr><td colspan="7" class="p-5 text-center text-slate-400">${query.length < 2 ? 'চেসিস বা ইঞ্জিন নম্বর লিখে সার্চ করুন' : 'কোনো ম্যামো পাওয়া যায়নি'}</td></tr>
+              ` : invoiceMatches.map(inv => `
+                <tr class="border-b hover:bg-slate-50">
+                  <td class="p-2 font-mono font-bold">${escHtml(inv.memoNo)}</td>
+                  <td class="p-2">${toBn(inv.date || '-')}</td>
+                  <td class="p-2 uppercase font-bold">${escHtml(inv.dept || '-')}</td>
+                  <td class="p-2">${escHtml(formatBilingualName(inv))}</td>
+                  <td class="p-2 text-right font-bold">${fmtMoney(inv.grandTotal || inv.total || 0)}</td>
+                  <td class="p-2 text-right font-bold text-rose-700">${fmtMoney(inv.due || 0)}</td>
+                  <td class="p-2 text-center">
+                    <button type="button" onclick="openInvoicePrintModal('${escHtml(inv.memoNo)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold">অফিস কপি</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    const holderId = 'dept-chassis-360-view';
+    let holder = document.getElementById(holderId);
+    if (!holder) {
+      holder = document.createElement('div');
+      holder.id = holderId;
+      holder.className = 'max-w-7xl mx-auto p-4 space-y-4';
+      root.parentElement.insertBefore(holder, root.nextSibling);
+    }
+
+    Array.from(root.parentElement.children).forEach(el => {
+      if (el.tagName === 'MAIN' || el === root) el.classList.add('hidden');
+    });
+    holder.classList.remove('hidden');
+
+    holder.innerHTML = `
+      <div class="bg-white rounded-2xl border-2 border-indigo-600 p-5 space-y-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900">৩৬০° চেসিস ও ইঞ্জিন সার্চ (সকল ডিপার্টমেন্ট)</h2>
+            <p class="text-xs text-slate-500">চেসিস বা ইঞ্জিন নম্বর লিখলে কিস্তি/বাকি তথ্য ও সংশ্লিষ্ট সব ম্যামো দেখাবে (প্রিন্টে শুধু অফিস কপি)</p>
+          </div>
+          <button type="button" onclick="exitDeptChassis360()" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-xs font-extrabold">আগের ট্যাবে ফিরুন</button>
+        </div>
+        <div class="flex gap-2">
+          <input id="dept-c360-query" value="${escHtml(query)}" oninput="renderDeptChassis360Page()" placeholder="চেসিস নম্বর বা ইঞ্জিন নম্বর লিখুন..." class="flex-1 border-2 border-indigo-300 focus:border-indigo-600 rounded-xl px-4 py-2.5 text-sm font-mono uppercase font-bold" />
+        </div>
+      </div>
+      ${summaryCard}
+      ${stockSection}
+      ${memoSection}
+    `;
+    return true;
+  }
+
+  window.renderDeptChassis360Page = renderDeptChassis360Page;
+  window.exitDeptChassis360 = function () {
+    if (window.session) session.activeTab = session.prevTab || 'pos';
+    const holder = document.getElementById('dept-chassis-360-view');
+    if (holder) holder.classList.add('hidden');
+    if (typeof renderApp === 'function') renderApp();
+  };
+
+  function ensureGlobalChassis360Tab() {
+    const navBar = document.querySelector('header nav, header .overflow-x-auto');
+    if (!navBar || navBar.querySelector('[data-c360-tab="1"]')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.c360Tab = '1';
+    btn.className = 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shrink-0';
+    btn.textContent = '৩৬০° চেক';
+    btn.onclick = () => {
+      if (window.session) {
+        if (session.activeTab !== 'chassis360') session.prevTab = session.activeTab;
+        session.activeTab = 'chassis360';
+      }
+      if (typeof renderApp === 'function') renderApp();
+    };
+    navBar.appendChild(btn);
+  }
+
+  const prevRenderApp = window.renderApp;
+  window.renderApp = function () {
+    const holder = document.getElementById('dept-chassis-360-view');
+    if (holder) holder.classList.add('hidden');
+
+    if (typeof prevRenderApp === 'function') prevRenderApp();
+    ensureGlobalChassis360Tab();
+
+    if (window.session?.activeTab === 'chassis360') {
+      renderDeptChassis360Page();
+    }
+  };
+
   if (typeof renderApp === 'function') renderApp();
 })();
 </script>
