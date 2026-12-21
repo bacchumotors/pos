@@ -918,6 +918,14 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
           { id: 'dept-reports', icon: 'bar-chart-3', label: 'ডেসপাস রিপোর্ট ও রিসিট তালিকা', highlight: true }
         ];
       }
+      if (session.role === 'accounts') {
+        return [
+          { id: 'central', icon: 'layout-dashboard', label: 'সেন্ট্রাল ড্যাশবোর্ড ও আয় খাত (১–৩৩)' },
+          { id: 'monthly-report', icon: 'file-spreadsheet', label: 'মাসিক রিপোর্ট (কোড ১–৩৩)', highlight: true },
+          { id: 'chassis360', icon: 'search', label: '৩৬০° চেসিস সার্চ ও সব বিল' },
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'অ্যাকাউন্টস রিপোর্ট ও ব্যয় এন্ট্রি' }
+        ];
+      }
       if (session.department === 'sales') {
         return [
           { id: 'pos', icon: 'shopping-cart', label: 'বাইক ও মার্চেন্ডাইজার সেলস' },
