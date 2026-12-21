@@ -827,7 +827,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     // =========================================================================
     // 8. CLEAN WORKSPACE SHELL
     // =========================================================================
-    function renderWorkspaceShell() {
+  function renderWorkspaceShell() {
       const sr = session.showroomId ? db.showrooms.find(s => s.id === session.showroomId) : null;
       const fallback = sr ? getVibrantLogoDataUri(sr.fallbackCode || sr.id.slice(0,2), sr.colorHex, sr.accentHex || '#1d4ed8', sr.brandTag || sr.id) : '';
       const roleTitle = session.role === 'admin'
@@ -838,10 +838,12 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
             ? 'ডেসপাস ও বিআরটিএ'
             : session.role === 'accounts'
               ? 'সেন্ট্রাল একাউন্টস'
-            : DEPT_META[session.department]?.label;
+            : (DEPT_META[session.department]?.label || session.role || 'স্টাফ');
 
-      const tabs = getTabsForCurrentSession();
-      if (!tabs.some(t => t.id === session.activeTab)) {
+      const tabs = Array.isArray(getTabsForCurrentSession()) ? getTabsForCurrentSession() : [];
+      if (tabs.length === 0) {
+        session.activeTab = null;
+      } else if (!tabs.some(t => t.id === session.activeTab)) {
         session.activeTab = tabs[0].id;
       }
 
