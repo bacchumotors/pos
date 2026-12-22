@@ -963,7 +963,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     }
 
     function renderActiveTabContent() {
-      switch (session.activeTab) {
+    switch (session.activeTab) {
         case 'pos': return renderDepartmentPOS();
         case 'dues': return renderDuesSection();
         case 'ti-receive': return renderTiReceiveSection();
@@ -978,10 +978,191 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         case 'challan': return renderChallanDispatchSection();
         case 'chassis360': return renderChassis360Section();
         case 'admin-settings': return renderAdminControlSection();
-        default: return '';
+        case 'daily-sheet': return renderAccountsDailySheet();
+        case 'petty-cash': return renderAccountsPettyCash();
+        case 'ledger': return renderAccountsLedger();
+        default: return renderSeparateDepartmentReportTab();
+      }
+      function getTodayIsoDate() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function persistAndRerender() {
+      if (typeof saveDb === 'function') saveDb();
+      else if (typeof persistDb === 'function') persistDb();
+      if (typeof renderApp === 'function') renderApp();
+    }
+
+    function handleAccountsIncomeSubmit(event) {
+      event.preventDefault();
+      const source = document.getElementById('acc-inc-source')?.value;
+      const account = document.getElementById('acc-inc-account')?.value || 'cash';
+      const amount = Number(document.getElementById('acc-inc-amount')?.value);
+
+      let showroomId = 'বাচ্চু মটরস';
+      let debtorId = '';
+      let reason = 'শোরুম থেকে জমা';
+
+      if (source === 'loan_recovery') {
+        debtorId = document.getElementById('acc-inc-debtor')?.value || '';
+        const debtor = (db.receivables || []).find(d => d.id === debtorId);
+        if (!debtor) {
+          alert('অনুগ্রহ করে একজন ব্যক্তির নাম সিলেক্ট করুন।');
+          return;
+        }
+        showroomId = debtor.showroomId || 'বাচ্চু মটরস';
+        reason = `ধার ফেরত — ${debtor.name}`;
+      } else {
+        showroomId = document.getElementById('acc-inc-showroom')?.value || 'বাচ্চু মটরস';
+        reason = `শোরুম থেকে জমা — ${showroomId}`;
+      }
+
+      try {
+        postLedgerEntry(db, {
+          date: getTodayIsoDate(),
+          showroomId,
+          account,
+          direction: 'IN',
+          type: source === 'loan_recovery' ? 'loan_recovery' : 'showroom_deposit',
+          debtorId,
+          reason,
+          amount
+        });
+        const lastTx = db.ledger[db.ledger.length - 1];
+        persistAndRerender();
+        if (lastTx?.id) printAccountsMemo(lastTx.id);
+      } catch (err) {
+        alert(err.message || 'আয় সেভ করা যায়নি।');
       }
     }
 
+    function handleAccountsExpenseSubmit(event) {
+      event.preventDefault();
+      const showroomId = document.getElementById('acc-exp-showroom')?.value || 'বাচ্চু মটরস';
+      const reasonBase = document.getElementById('acc-exp-reason')?.value || 'অন্যান্য';
+      const note = (document.getElementById('acc-exp-note')?.value || '').trim();
+      const account = document.getElementById('acc-exp-account')?.value || 'cash';
+      const amount = Number(document.getElementById('acc-exp-amount')?.value);
+
+      const reason = note ? `${reasonBase} (${note})` : reasonBase;
+
+      try {
+        postLedgerEntry(db, {
+          date: getTodayIsoDate(),
+          showroomId,
+          account,
+          direction: 'OUT',
+          type: 'daily_expense',
+          reason: reasonBase === 'প্যাডি ক্যাশ নেয়া' ? 'প্যাডি ক্যাশ নেয়া' : reason,
+          amount
+        });
+        persistAndRerender();
+      } catch (err) {
+        alert(err.message || 'ব্যয় সেভ করা যায়নি।');
+      }
+    }
+
+    function handlePettyCashSubmit(event) {
+      event.preventDefault();
+      let p1Total = 0;
+      let p2Total = 0;
+      const breakdown = [];
+
+      document.querySelectorAll('.petty-amt').forEach(input => {
+        const val = Number(input.value) || 0;
+        if (val <= 0) return;
+        const key = input.dataset.petty || '';
+        const [part, idxStr] = key.split('-');
+        const idx = Number(idxStr);
+        if (part === 'p1') {
+          p1Total += val;
+          breakdown.push(`পার্টি ১ #${idx + 1} ${PETTY_PART1_ITEMS[idx]}: ৳${val}`);
+        } else if (part === 'p2') {
+          p2Total += val;
+          breakdown.push(`পার্টি ২ #${idx + 1} ${PETTY_PART2_ITEMS[idx]}: ৳${val}`);
+        }
+      });
+
+      if (p1Total > 15000) {
+        alert('পার্টি ১ (দৈনিক প্যাডি ক্যাশ)-এর লিমিট ১৫,০০০ টাকা। এর বেশি এন্ট্রি করা যাবে না।');
+        return;
+      }
+
+      const total = p1Total + p2Total;
+      if (total <= 0) {
+        alert('অন্তত একটি খাতে টাকার পরিমাণ লিখুন।');
+        return;
+      }
+
+      try {
+        postLedgerEntry(db, {
+          date: getTodayIsoDate(),
+          showroomId: session.showroomId || 'বাচ্চু মটরস',
+          account: 'pettyCash',
+          direction: 'OUT',
+          type: 'petty_expense',
+          reason: `প্যাডি ক্যাশ ব্যয় (পার্টি ১: ৳${p1Total}, পার্ট ২: ৳${p2Total}) — ${breakdown.join('; ')}`,
+          amount: total
+        });
+        persistAndRerender();
+      } catch (err) {
+        alert(err.message || 'প্যাডি ক্যাশ খরচ সেভ করা যায়নি।');
+      }
+    }
+
+    function printAccountsMemo(txId) {
+      const tx = (db.ledger || []).find(item => item.id === txId);
+      if (!tx) return;
+      const win = window.open('', '_blank', 'width=420,height=600');
+      if (!win) return;
+      win.document.write(`
+        <html><head><title>মেমো #${escHtml(tx.id.slice(0, 8))}</title>
+        <style>body{font-family:sans-serif;padding:20px;line-height:1.6}h2{margin:0 0 8px}.row{display:flex;justify-content:space-between;border-bottom:1px dashed #ccc;padding:6px 0}</style>
+        </head><body>
+          <h2>বাচ্চু গ্রুপ — অ্যাকাউন্টস মেমো</h2>
+          <div class="row"><span>মেমো নং:</span><strong>${escHtml(tx.id.slice(0, 8))}</strong></div>
+          <div class="row"><span>তারিখ:</span><strong>${escHtml(tx.date || '')}</strong></div>
+          <div class="row"><span>শোরুম:</span><strong>${escHtml(tx.showroomId || '')}</strong></div>
+          <div class="row"><span>মাধ্যম:</span><strong>${escHtml(tx.account || '')}</strong></div>
+          <div class="row"><span>ধরন:</span><strong>${escHtml(tx.direction || '')}</strong></div>
+          <div class="row"><span>বিবরণ:</span><strong>${escHtml(tx.reason || '')}</strong></div>
+          <div class="row"><span>টাকা:</span><strong>৳ ${Number(tx.amount || 0).toLocaleString('bn-BD')}</strong></div>
+          <script>window.onload=()=>window.print();<\/script>
+        </body></html>
+      `);
+      win.document.close();
+    }
+      function toggleAccountsIncomeMode() {
+      const mode = document.getElementById('acc-inc-source')?.value;
+      document.getElementById('acc-inc-showroom-wrap')?.classList.toggle('hidden', mode !== 'showroom');
+      document.getElementById('acc-inc-debtor-wrap')?.classList.toggle('hidden', mode !== 'loan_recovery');
+    }
+
+    function syncDebtorDue() {
+      const sel = document.getElementById('acc-inc-debtor');
+      const due = Number(sel?.selectedOptions?.[0]?.dataset?.due || 0);
+      const el = document.getElementById('acc-debtor-due-text');
+      if (el) el.textContent = `পাওনা: ৳ ${due.toLocaleString('bn-BD')}`;
+    }
+
+    function toggleAccountsOtherNote() {
+      const reason = document.getElementById('acc-exp-reason')?.value;
+      const note = document.getElementById('acc-exp-note');
+      if (note) note.placeholder = reason === 'অন্যান্য' ? 'বিস্তারিত বিবরণ আবশ্যক' : 'বিস্তারিত বিবরণ (ঐচ্ছিক)';
+    }
+
+    function recalcPettyTotals() {
+      let p1 = 0, p2 = 0;
+      document.querySelectorAll('.petty-amt').forEach(inp => {
+        const v = Number(inp.value) || 0;
+        if ((inp.dataset.petty || '').startsWith('p1-')) p1 += v;
+        if ((inp.dataset.petty || '').startsWith('p2-')) p2 += v;
+      });
+      const el1 = document.getElementById('petty-p1-total');
+      const el2 = document.getElementById('petty-p2-total');
+      if (el1) el1.textContent = p1.toLocaleString('bn-BD');
+      if (el2) el2.textContent = p2.toLocaleString('bn-BD');
+    }
     // =========================================================================
     // 9. DEPARTMENT POS BILLING (SEPARATE BANGLA & ENGLISH NAME/DETAILS INPUTS)
     // =========================================================================
