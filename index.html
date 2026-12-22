@@ -894,15 +894,15 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       `;
     }
 
-    function getTabsForCurrentSession() {
+  function getTabsForCurrentSession() {
       if (session.role === 'admin') {
         return [
-          { id: 'central', icon: 'layout-dashboard', label: 'সেন্ট্রাল ড্যাশবোর্ড ও আয় খাত (১–৩৩)' },
+          { id: 'central', icon: 'layout-dashboard', label: 'সেন্ট্রাল ড্যাশবোর্ড ও আয় খাত (১–৩৩)' },
           { id: 'monthly-report', icon: 'file-spreadsheet', label: 'মাসিক রিপোর্ট (কোড ১–৩৩)', highlight: true },
           { id: 'catalog', icon: 'tags', label: 'মডেল, ব্র্যান্ড ও মূল্য সেটিংস' },
           { id: 'challan', icon: 'truck', label: 'চালান ও স্টক ট্রান্সফার (TI)' },
           { id: 'chassis360', icon: 'search', label: '৩৬০° চেসিস সার্চ ও সব বিল' },
-          { id: 'admin-settings', icon: 'shield', label: 'শোরুম, অ্যাকাউন্ট ও পাসওয়ার্ড' }
+          { id: 'admin-settings', icon: 'shield', label: 'শোরুম, অ্যাকাউন্ট ও পাসওয়ার্ড' }
         ];
       }
       if (session.role === 'owner') {
@@ -921,7 +921,10 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       if (session.role === 'accounts') {
         return [
           { id: 'central', icon: 'layout-dashboard', label: 'সেন্ট্রাল ড্যাশবোর্ড ও আয় খাত (১–৩৩)' },
-          { id: 'monthly-report', icon: 'file-spreadsheet', label: 'মাসিক রিপোর্ট (কোড ১–৩৩)', highlight: true },
+          { id: 'daily-sheet', icon: 'wallet', label: 'দৈনিক শিট, ব্যাংক ও ধার ফেরত', highlight: true },
+          { id: 'petty-cash', icon: 'coins', label: 'প্যাডি ক্যাশ (পার্টি ১ ও ২)' },
+          { id: 'ledger', icon: 'receipt', label: 'ট্রানজেকশন ও মেমো প্রিন্ট' },
+          { id: 'monthly-report', icon: 'file-spreadsheet', label: 'মাসিক রিপোর্ট (কোড ১–৩৩)' },
           { id: 'chassis360', icon: 'search', label: '৩৬০° চেসিস সার্চ ও সব বিল' },
           { id: 'dept-reports', icon: 'bar-chart-3', label: 'অ্যাকাউন্টস রিপোর্ট ও ব্যয় এন্ট্রি' }
         ];
@@ -931,27 +934,28 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
           { id: 'pos', icon: 'shopping-cart', label: 'বাইক ও মার্চেন্ডাইজার সেলস' },
           { id: 'dues', icon: 'calendar-clock', label: 'কিস্তি ও ২-দিন অ্যালার্ট' },
           { id: 'ti-receive', icon: 'package-check', label: 'চালান / TI গ্রহণ' },
-          { id: 'used-buy', icon: 'refresh-cw', label: 'পুরাতন/রিকন্ডিশন বাইক ক্রয়' },
+          { id: 'used-buy', icon: 'refresh-cw', label: 'পুরাতন/রিকন্ডিশন বাইক ক্রয়' },
           { id: 'dept-stock', icon: 'boxes', label: 'বাইক ও মার্চেন্ডাইজার স্টক' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
         ];
       }
       if (session.department === 'service') {
         return [
           { id: 'pos', icon: 'wrench', label: 'সার্ভিস বিল পাঞ্চ' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'সার্ভিস রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'সার্ভিস রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
         ];
       }
       if (session.department === 'parts') {
         return [
           { id: 'pos', icon: 'settings', label: 'পার্টস বিল পাঞ্চ' },
           { id: 'dept-stock', icon: 'boxes', label: 'পার্টস স্টক তালিকা' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'পার্টস রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'পার্টস রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
         ];
       }
-      return [];
+      return [
+        { id: 'dept-reports', icon: 'bar-chart-3', label: 'রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+      ];
     }
-
     function setActiveTab(tabId) {
       session.activeTab = tabId;
       savePersistentSession();
