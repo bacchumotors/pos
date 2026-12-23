@@ -661,7 +661,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     }
 
     function logout() {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
+      try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
       session = {
         loggedIn: false, role: null, userId: null, userName: '', showroomId: null, department: null,
         activeTab: 'pos', filterShowroom: 'ALL', filterPeriod: 'today',
@@ -4148,7 +4148,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         const dup = findDuplicateChassisReasons(mapped);
         if (dup.length) { e.target.value = ''; return toast(`ডুপ্লিকেট চেসিস ব্লক: ${dup[0]}`, 'error'); }
         tiDraftRows = mapped;
-        localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows));
+        try { localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows)); } catch (e) { console.error('TI draft save failed:', e); }
         renderApp();
       } catch { e.target.value = ''; toast('Excel পড়তে সমস্যা হয়েছে!', 'error'); }
     };
@@ -4200,7 +4200,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const tiNo = `TI-${new Date().getFullYear()}-${500 + db.challans.length + 1}`;
     db.challans.unshift({ tiNo, companyChallanNo, date: TODAY, toShowroom, status: 'Pending', items });
     tiDraftRows = []; tiPendingConfirm = null;
-    localStorage.removeItem(TI_DRAFT_KEY);
+    try { localStorage.removeItem(TI_DRAFT_KEY); } catch (e) {}
     saveDB(); renderApp();
     setTimeout(() => showTiSuccessModal('TI Successful!', `${companyChallanNo} (${tiNo}) ${toShowroom}-এ পাঠানো হয়েছে। মোট DP: ${fmtMoney(totalDp)}`), 40);
   };
@@ -4706,7 +4706,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const name = (inp?.value || '').trim();
     if (!name) return toast('খাতের নাম লিখুন!', 'error');
     window.accDB.loanCategories.push({ id: 'CAT_' + Date.now(), name, lockedByAdmin: true });
-    localStorage.setItem('BACCHU_GROUP_ACCOUNTS_PORTAL_V1', JSON.stringify(window.accDB));
+    try { localStorage.setItem('BACCHU_GROUP_ACCOUNTS_PORTAL_V1', JSON.stringify(window.accDB)); } catch (e) { console.error('accDB save failed:', e); }
     window.renderAccountsPortal();
     if (typeof toast === 'function') toast(`"${name}" খাত যোগ হয়েছে।`);
   };
@@ -4721,7 +4721,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const date = document.getElementById('acc-loan-date')?.value || (typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10));
     if (!person || !amount) return toast('নাম ও টাকা দিন!', 'error');
     window.accDB.loanEntries.unshift({ id: 'LN-' + Date.now(), date, categoryId, person, amount, note });
-    localStorage.setItem('BACCHU_GROUP_ACCOUNTS_PORTAL_V1', JSON.stringify(window.accDB));
+    try { localStorage.setItem('BACCHU_GROUP_ACCOUNTS_PORTAL_V1', JSON.stringify(window.accDB)); } catch (e) { console.error('accDB save failed:', e); }
     window.renderAccountsPortal();
     if (typeof toast === 'function') toast('ধারের এন্ট্রি সংরক্ষিত হয়েছে।');
   };
@@ -4765,7 +4765,11 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   }, window.accState || {});
 
   function saveAcc() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(window.accDB));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(window.accDB));
+    } catch (e) {
+      console.error('saveAcc failed:', e);
+    }
   }
 
   function getRoleFlags() {
