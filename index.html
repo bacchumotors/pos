@@ -3897,7 +3897,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       const inv = db.invoices.find(i => i.memoNo === memoNo);
       if (!inv) return;
 
-      const isSalesDept = inv.dept === 'sales';
+    const isSalesDept = inv.dept === 'sales';
       const printHtml = isSalesDept
         ? (buildFullSalesA4MemoSheet(inv, 'গ্রাহক কপি / CUSTOMER COPY', 'customer') + buildFullSalesA4MemoSheet(inv, 'অফিস কপি / OFFICE COPY', 'office'))
         : buildDualCompactSheet(inv, 'memo');
@@ -3961,18 +3961,23 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     }
 
     function closeModal() {
-      document.getElementById('modal-root').innerHTML = '';
+      const root = document.getElementById('modal-root');
+      if (root) root.innerHTML = '';
     }
 
     // =========================================================================
     // 16. BOOTSTRAP APPLICATION
     // =========================================================================
-    loadDB();
-    loadPersistentSession();
-    renderApp();
+    if (typeof loadDB === 'function') loadDB();
+    if (typeof loadPersistentSession === 'function') loadPersistentSession();
+    if (typeof renderApp === 'function') renderApp();
   </script>
 <script>
 (function () {
+  if (!window.db) {
+    window.db = { stock: [], challans: [], invoices: [], catalog: [], showrooms: [] };
+  }
+
   const TI_DRAFT_KEY = 'BACCHU_GROUP_TI_DRAFT_FINAL';
   const REQUIRED_TI_HEADERS = ['Model', 'Qty', 'Chassis No.', 'Engine No.', 'Colour', 'DP'];
   let tiDraftRows = [];
@@ -3980,6 +3985,16 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
   let manualTiCategoryFilter = 'ALL';
   let deptC360Open = false;
   let deptC360Query = '';
+
+  try {
+    const savedDraft = localStorage.getItem(TI_DRAFT_KEY);
+    if (savedDraft) {
+      const parsed = JSON.parse(savedDraft);
+      if (Array.isArray(parsed)) tiDraftRows = parsed;
+    }
+  } catch (e) {
+    console.warn('TI draft restore failed:', e);
+  }
 
   function getExpectedBrandsForShowroom(srId) {
     if (srId === 'SW-03') return ['SUZUKI'];
@@ -4039,40 +4054,6 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     renderApp();
     setTimeout(() => showTiSuccessModal('TI Successful!', `${labelNo} চালানটি গ্রহণ ও স্টকে ইন হয়েছে। মোট DP: ${fmtMoney(totalDp)}`), 40);
   };
-
-  function seedTestStockForAllShowrooms() {
-    if (!window.db || !Array.isArray(db.stock)) return;
-    const an = db.showrooms?.find(s => s.id === 'AN-02');
-    if (an) an.subtitle = 'TVS Auto Bangladesh Ltd. Authorized Dealer';
-
-    const popularBikes = [
-      { code: 'TVS-160-4V', brand: 'TVS', cc: '160cc', name: 'TVS Apache RTR 160 4V ABS', color: 'Matte Blue', costPrice: 232000, sellPrice: 247900 },
-      { code: 'TVS-RDR-125', brand: 'TVS', cc: '125cc', name: 'TVS Raider 125cc', color: 'Fiery Yellow', costPrice: 153000, sellPrice: 165000 },
-      { code: 'TVS-MTR-110', brand: 'TVS', cc: '110cc', name: 'TVS Metro Plus 110cc Drum', color: 'Red Black', costPrice: 116000, sellPrice: 126900 },
-      { code: 'SZK-GIX-MT', brand: 'SUZUKI', cc: '155cc', name: 'Suzuki Gixxer Monotone', color: 'Metallic Triton Blue', costPrice: 192000, sellPrice: 205950 },
-      { code: 'SZK-GIX-SF', brand: 'SUZUKI', cc: '155cc', name: 'Suzuki Gixxer SF Fi ABS', color: 'Glass Sparkle Black', costPrice: 302000, sellPrice: 319950 }
-    ];
-
-    let added = false;
-    ['BM-01', 'AN-02', 'SW-03'].forEach((srId, sIdx) => {
-      const currentBikes = db.stock.filter(s => s.showroom === srId && s.category === 'Bike' && Number(s.qty) > 0);
-      const missing = Math.max(0, 20 - currentBikes.length);
-      for (let i = 0; i < missing; i++) {
-        const tpl = popularBikes[(i + sIdx) % popularBikes.length];
-        const seq = currentBikes.length + i + 1;
-        db.stock.push({
-          id: `SEED-${srId}-${Date.now()}-${seq}`,
-          showroom: srId, code: tpl.code, brand: tpl.brand, category: 'Bike', cc: tpl.cc,
-          name: tpl.name, color: tpl.color,
-          chassis: `BG${srId.replace('-', '')}${sIdx}${String(seq).padStart(5, '0')}`,
-          engine: `EG${srId.replace('-', '')}${sIdx}${String(seq).padStart(5, '0')}`,
-          qty: 1, costPrice: tpl.costPrice, sellPrice: tpl.sellPrice, isUsed: false
-        });
-        added = true;
-      }
-    });
-    if (added && typeof saveDB === 'function') saveDB();
-  }
 
   function validateExactTiHeaders(sheet) {
     const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
@@ -4148,7 +4129,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         const dup = findDuplicateChassisReasons(mapped);
         if (dup.length) { e.target.value = ''; return toast(`ডুপ্লিকেট চেসিস ব্লক: ${dup[0]}`, 'error'); }
         tiDraftRows = mapped;
-        try { localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows)); } catch (e) { console.error('TI draft save failed:', e); }
+        try { localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows)); } catch (err) { console.error('TI draft save failed:', err); }
         renderApp();
       } catch { e.target.value = ''; toast('Excel পড়তে সমস্যা হয়েছে!', 'error'); }
     };
@@ -4160,9 +4141,14 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     if (field === 'qty' || field === 'costPrice') tiDraftRows[idx][field] = Math.max(0, Number(val) || 0);
     else if (field === 'chassis' || field === 'engine') tiDraftRows[idx][field] = String(val).trim().toUpperCase();
     else tiDraftRows[idx][field] = String(val).trim();
+    try { localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows)); } catch (err) {}
     renderApp();
   };
-  window.removeTiDraftRow = function (idx) { tiDraftRows.splice(idx, 1); renderApp(); };
+  window.removeTiDraftRow = function (idx) {
+    tiDraftRows.splice(idx, 1);
+    try { localStorage.setItem(TI_DRAFT_KEY, JSON.stringify(tiDraftRows)); } catch (err) {}
+    renderApp();
+  };
 
   window.openTiDispatchConfirmModal = function () {
     if (!tiDraftRows.length) return toast('আগে Excel ফাইল আপলোড করুন!', 'error');
@@ -4197,11 +4183,15 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     if (!tiPendingConfirm) return;
     const { toShowroom, companyChallanNo, items } = tiPendingConfirm;
     const totalDp = items.reduce((s, r) => s + (Number(r.costPrice || 0) * Number(r.qty || 0)), 0);
+    db.challans = db.challans || [];
     const tiNo = `TI-${new Date().getFullYear()}-${500 + db.challans.length + 1}`;
-    db.challans.unshift({ tiNo, companyChallanNo, date: TODAY, toShowroom, status: 'Pending', items });
-    tiDraftRows = []; tiPendingConfirm = null;
+    const todayStr = typeof TODAY !== 'undefined' ? TODAY : new Date().toISOString().slice(0, 10);
+    db.challans.unshift({ tiNo, companyChallanNo, date: todayStr, toShowroom, status: 'Pending', items });
+    tiDraftRows = [];
+    tiPendingConfirm = null;
     try { localStorage.removeItem(TI_DRAFT_KEY); } catch (e) {}
-    saveDB(); renderApp();
+    if (typeof saveDB === 'function') saveDB();
+    renderApp();
     setTimeout(() => showTiSuccessModal('TI Successful!', `${companyChallanNo} (${tiNo}) ${toShowroom}-এ পাঠানো হয়েছে। মোট DP: ${fmtMoney(totalDp)}`), 40);
   };
 
@@ -4231,6 +4221,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const dpSum = tiDraftRows.reduce((s, r) => s + (Number(r.costPrice || 0) * Number(r.qty || 0)), 0);
     const dupIssues = findDuplicateChassisReasons(tiDraftRows);
     const pendingAll = (db.challans || []).filter(c => c.status !== 'Accepted');
+    const showrooms = db.showrooms || [];
 
     const adminPendingPanel = `
       <div class="bg-white rounded-2xl border-2 border-amber-500 p-5 space-y-3 shadow-sm">
@@ -4273,7 +4264,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <select id="ti-excel-showroom" class="border border-slate-300 rounded-xl px-3 py-2.5 font-bold bg-slate-50">
-            ${db.showrooms.map(s => `<option value="${s.id}">${s.id} — ${escHtml(s.name)}</option>`).join('')}
+            ${showrooms.map(s => `<option value="${s.id}">${s.id} — ${escHtml(s.name)}</option>`).join('')}
           </select>
           <input id="ti-excel-company-no" placeholder="কোম্পানি চালান নং (যেমন: CH-2026-88) *" class="border border-slate-300 rounded-xl px-3 py-2.5 font-mono uppercase font-bold" />
           <input type="file" accept=".xlsx,.xls" onchange="handleTiExcelUpload(event)" class="border-2 border-dashed border-blue-500 rounded-xl px-3 py-2 font-bold bg-blue-50/50" />
@@ -4297,7 +4288,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
             ${tiDraftRows.length ? `<tfoot><tr class="bg-blue-50 font-extrabold"><td class="p-2 text-right">মোট:</td><td class="p-2 text-center">${toBn(qtySum)}</td><td colspan="3" class="p-2 text-right text-blue-950">মোট DP Amount:</td><td class="p-2 text-right text-blue-950">${fmtMoney(dpSum)}</td><td></td></tr></tfoot>` : ''}
           </table>
         </div>
-        <button onclick="openTiDispatchConfirmModal()" ${dupIssues.length ? 'disabled' : ''} class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-sm font-extrabold shadow">সব চেক করা হয়েছে — সেভ ও কনফার্ম করে TI পাঠান (মোট DP: ${fmtMoney(dpSum)})</button>
+        <button onclick="openTiDispatchConfirmModal()" ${dupIssues.length ? 'disabled' : ''} class="w-full py-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-sm font-extrabold shadow">সব চেক করা হয়েছে — সেভ ও কনফার্ম করে TI পাঠান (মোট DP: ${fmtMoney(dpSum)})</button>
       </div>
     `;
     return `<div class="space-y-5">${adminPendingPanel}${excelCard}${origRenderChallan ? origRenderChallan() : ''}</div>`;
@@ -4331,7 +4322,8 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
 
   const origRenderTiReceive = window.renderTiReceiveSection;
   window.renderTiReceiveSection = function () {
-    const challans = (db.challans || []).filter(c => c.toShowroom === session?.showroomId);
+    const activeShowroomId = window.session?.showroomId;
+    const challans = (db.challans || []).filter(c => c.toShowroom === activeShowroomId);
     const wrongPending = challans.filter(c => c.status !== 'Accepted' && getWrongTiItems(c).length > 0);
     const warningBanner = wrongPending.length
       ? `<div class="mb-4 p-4 rounded-2xl bg-rose-100 border-2 border-rose-500 text-rose-950 font-extrabold text-sm">🚫 ভুল TI হয়েছে! ${toBn(wrongPending.length)} টি চালান এই শোরুমের ব্র্যান্ডের সাথে মেলে না — শোরুম অ্যাডমিনকে জানান ও ডিলেট করুন।</div>`
@@ -4340,11 +4332,11 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     return warningBanner + baseHtml.replace(/onclick="acceptChallan\('([^']+)'\)"/g, "onclick=\"openAcceptChallanConfirmModal('$1')\"");
   };
 
-  // চেসিস ঘরের ভেতরেই অপশন + শেষ ৫ ডিজিট ফিল্টার
   function enhanceChassisInlineDropdown() {
     const modelSel = document.getElementById('pos-model-select');
     const chassisInp = document.getElementById('pos-chassis-input');
-    if (!modelSel || !chassisInp || !session?.showroomId) return;
+    const activeShowroomId = window.session?.showroomId;
+    if (!modelSel || !chassisInp || !activeShowroomId) return;
 
     const oldPanel = document.getElementById('model-all-chassis-panel');
     if (oldPanel) oldPanel.remove();
@@ -4361,7 +4353,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     const renderList = () => {
       const q = String(chassisInp.value || '').trim().toUpperCase();
       const bikes = (db.stock || []).filter(s =>
-        s.showroom === session.showroomId &&
+        s.showroom === activeShowroomId &&
         s.category === 'Bike' &&
         Number(s.qty) > 0 &&
         (!modelSel.value || s.code === modelSel.value) &&
@@ -4381,8 +4373,8 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
 
     chassisInp.onfocus = () => { renderList(); drop.classList.remove('hidden'); };
     chassisInp.onblur = () => { setTimeout(() => drop.classList.add('hidden'), 150); };
-    chassisInp.addEventListener('input', () => { renderList(); drop.classList.remove('hidden'); });
-    modelSel.addEventListener('change', renderList);
+    chassisInp.oninput = () => { renderList(); drop.classList.remove('hidden'); };
+    modelSel.onchange = renderList;
   }
 
   window.selectChassisFromInline = function (chassisNo) {
@@ -4444,7 +4436,7 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
                   <td class="p-2 font-mono font-bold">${escHtml(inv.memoNo)}</td>
                   <td class="p-2">${toBn(inv.date || '-')}</td>
                   <td class="p-2 uppercase font-bold">${escHtml(inv.dept || '-')}</td>
-                  <td class="p-2">${escHtml(formatBilingualName(inv))}</td>
+                  <td class="p-2">${escHtml(typeof formatBilingualName === 'function' ? formatBilingualName(inv) : (inv.customerName || '-'))}</td>
                   <td class="p-2 text-right font-bold">${fmtMoney(inv.grandTotal || inv.total || 0)}</td>
                   <td class="p-2 text-right font-bold text-rose-700">${fmtMoney(inv.due || 0)}</td>
                   <td class="p-2 text-center"><button type="button" onclick="openInvoicePrintModal('${escHtml(inv.memoNo)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-bold">অফিস কপি</button></td>
@@ -4493,7 +4485,8 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
     }
 
     // TI Pending সংখ্যা ব্যাজ
-    const pendingCount = (db.challans || []).filter(c => c.toShowroom === session?.showroomId && c.status !== 'Accepted').length;
+    const activeShowroomId = window.session?.showroomId;
+    const pendingCount = (db.challans || []).filter(c => c.toShowroom === activeShowroomId && c.status !== 'Accepted').length;
     document.querySelectorAll('header nav button, header .overflow-x-auto button').forEach(btn => {
       if (btn.textContent && btn.textContent.includes('চালান / TI গ্রহণ')) {
         btn.querySelectorAll('.ti-pending-badge').forEach(el => el.remove());
@@ -4506,6 +4499,19 @@ subtitle: 'TVS Auto Bangladesh Ltd. Authorized Dealer',
       }
     });
 
+    ensureGlobalChassis360Tab();
+    enhanceChassisInlineDropdown();
+    if (deptC360Open) renderDeptChassis360Overlay();
+  };
+
+  if (typeof window.renderApp === 'function') {
+    setTimeout(() => {
+      ensureGlobalChassis360Tab();
+      enhanceChassisInlineDropdown();
+    }, 50);
+  }
+})();
+</script>
     ensureGlobalChassis360Tab();
     enhanceChassisInlineDropdown();
     if (deptC360Open) renderDeptChassis360Overlay();
