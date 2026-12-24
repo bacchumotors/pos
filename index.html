@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>বাচ্চু গ্রুপ (Bacchu Group) — Multi-Showroom POS & Central ERP</title>
+  <title>বাচ্চু গ্রুপ (Bacchu Group) — Multi-Showroom POS & Central ERP v8.0</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Hind Siliguri & Inter -->
@@ -114,10 +114,10 @@
 
   <script>
     // =========================================================================
-    // 1. CONSTANTS, VIBRANT SHOWROOM LOGOS & 33 HIDDEN REVENUE SUB-HEADS
+    // 1. CONSTANTS, VIBRANT SHOWROOM LOGOS & 33 REVENUE SUB-HEADS
     // =========================================================================
-    const DB_STORAGE_KEY = 'BACCHU_GROUP_ERP_DB_V7';
-    const SESSION_STORAGE_KEY = 'BACCHU_GROUP_POS_SESSION_V7';
+    const DB_STORAGE_KEY = 'BACCHU_GROUP_ERP_V7';
+    const SESSION_STORAGE_KEY = 'BACCHU_GROUP_SESSION_V1';
     const ACC_STORAGE_KEY = 'BACCHU_GROUP_ACCOUNTS_PORTAL_V1';
     const TI_DRAFT_KEY = 'BACCHU_GROUP_TI_DRAFT_FINAL';
     const REQUIRED_TI_HEADERS = ['Model', 'Qty', 'Chassis No.', 'Engine No.', 'Colour', 'DP'];
@@ -128,7 +128,6 @@
     const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
     const toBn = (val) => String(val ?? '').replace(/\d/g, d => BN_DIGITS[d]);
     const fmtMoney = (n) => '৳ ' + toBn(Math.round(Number(n) || 0).toLocaleString('en-IN'));
-    const fmtMoneyEn = (n) => 'Tk. ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 
     function escHtml(str) {
       return String(str ?? '')
@@ -217,7 +216,11 @@
           admin: { id: 'ADMIN', pass: 'admin123', name: 'মাস্টার অ্যাডমিন (Central)' },
           owners: [{ id: 'OWNER', pass: 'owner123', name: 'মালিক / ম্যানেজমেন্ট (বাচ্চু গ্রুপ)' }],
           despatches: [{ id: 'DESPATCH', pass: 'despatch123', name: 'সেন্ট্রাল ডেসপাস ও বিআরটিএ ডেস্ক' }],
-          accounts: [{ id: 'ACCOUNTS', pass: 'acc123', name: 'সেন্ট্রাল একাউন্টস ডেস্ক' }]
+          accounts: [{ id: 'ACCOUNTS', pass: 'acc123', name: 'সেন্ট্রাল একাউন্টস ডেস্ক' }],
+          managers: [
+            { id: 'MGR-AN02', pass: 'mgr123', name: 'ম্যানেজার — মেসার্স আন-নূর মটরস', showroomId: 'AN-02' },
+            { id: 'MGR-SW03', pass: 'mgr123', name: 'ম্যানেজার — স্কাই উইংস SUZUKI', showroomId: 'SW-03' }
+          ]
         },
         showrooms: [
           {
@@ -283,6 +286,7 @@
             ]
           }
         ],
+        usedBikePurchases: [],
         invoices: [
           {
             memoNo: 'BG-BM01-1001', date: TODAY, time: '10:30 AM', showroom: 'BM-01', dept: 'sales', revenueCode: 1, internalRevenue: 15900, saleType: 'Cash',
@@ -354,6 +358,25 @@
       filterEntity: 'ALL'
     };
 
+    function ensureShowroomManagers() {
+      if (!db.accounts) db.accounts = {};
+      if (!Array.isArray(db.accounts.managers)) db.accounts.managers = [];
+      (db.showrooms || []).forEach(sr => {
+        if (!sr || sr.id === 'BM-01') return;
+        const cleanId = String(sr.id || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+        const mgrId = `MGR-${cleanId}`;
+        const exists = db.accounts.managers.some(m => String(m.showroomId || '').toUpperCase() === String(sr.id).toUpperCase() || String(m.id || '').toUpperCase() === mgrId);
+        if (!exists) {
+          db.accounts.managers.push({
+            id: mgrId,
+            pass: 'mgr123',
+            name: `ম্যানেজার — ${sr.name || sr.id}`,
+            showroomId: sr.id
+          });
+        }
+      });
+    }
+
     function loadDB() {
       try {
         const raw = localStorage.getItem(DB_STORAGE_KEY) || localStorage.getItem('BACCHU_GROUP_ERP_DB_V6');
@@ -365,10 +388,13 @@
           if (!Array.isArray(db.accounts.accounts) || db.accounts.accounts.length === 0) {
             db.accounts.accounts = [{ id: 'ACCOUNTS', pass: 'acc123', name: 'সেন্ট্রাল একাউন্টস ডেস্ক' }];
           }
+          if (!Array.isArray(db.usedBikePurchases)) db.usedBikePurchases = [];
         }
       } catch (e) {
         console.error('Failed to load DB:', e);
       }
+
+      ensureShowroomManagers();
 
       try {
         const accRaw = localStorage.getItem(ACC_STORAGE_KEY);
@@ -406,7 +432,7 @@
     }
 
     // =========================================================================
-    // 3. PERSISTENT SESSION STATE & TI DRAFT STATE
+    // 3. PERSISTENT SESSION STATE, FULLSCREEN & TI DRAFT STATE
     // =========================================================================
     let session = {
       loggedIn: false,
@@ -430,10 +456,11 @@
     let tiPendingConfirm = null;
     let deptC360Open = false;
     let deptC360Query = '';
+    let isFullscreenActive = false;
 
     function loadPersistentSession() {
       try {
-        const raw = localStorage.getItem(SESSION_STORAGE_KEY) || localStorage.getItem('BACCHU_GROUP_POS_SESSION_V6');
+        const raw = localStorage.getItem(SESSION_STORAGE_KEY) || localStorage.getItem('BACCHU_GROUP_POS_SESSION_V7') || localStorage.getItem('BACCHU_GROUP_POS_SESSION_V6');
         if (raw) {
           const saved = JSON.parse(raw);
           if (saved && saved.loggedIn && saved.role) {
@@ -470,6 +497,27 @@
         console.error('Failed to persist session:', e);
       }
     }
+
+    function toggleFullscreenMode() {
+      try {
+        if (!document.fullscreenElement) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+          isFullscreenActive = true;
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          isFullscreenActive = false;
+        }
+      } catch (e) {
+        isFullscreenActive = !isFullscreenActive;
+      }
+      renderApp();
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      isFullscreenActive = Boolean(document.fullscreenElement);
+      renderApp();
+    });
 
     let posCart = [];
     let selectedSmartBike = null;
@@ -509,7 +557,7 @@
         return;
       }
 
-      const owner = db.accounts.owners.find(o => o.id.toUpperCase() === id && o.pass === pass);
+      const owner = (db.accounts.owners || []).find(o => o.id.toUpperCase() === id && o.pass === pass);
       if (owner) {
         session = { ...session, loggedIn: true, role: 'owner', userId: owner.id, userName: owner.name, showroomId: null, department: null, activeTab: 'owner-dash', filterShowroom: 'ALL' };
         window.accState.open = false;
@@ -519,7 +567,7 @@
         return;
       }
 
-      const desp = db.accounts.despatches.find(d => d.id.toUpperCase() === id && d.pass === pass);
+      const desp = (db.accounts.despatches || []).find(d => d.id.toUpperCase() === id && d.pass === pass);
       if (desp) {
         session = { ...session, loggedIn: true, role: 'despatch', userId: desp.id, userName: desp.name, showroomId: null, department: 'despatch', activeTab: 'despatch-pos' };
         window.accState.open = false;
@@ -540,6 +588,24 @@
         savePersistentSession();
         renderApp();
         toast('সেন্ট্রাল একাউন্টস পোর্টালে স্বাগতম!');
+        return;
+      }
+
+      ensureShowroomManagers();
+      const mgr = (db.accounts.managers || []).find(m => m.id.toUpperCase() === id && m.pass === pass);
+      if (mgr) {
+        const sr = db.showrooms.find(s => s.id === mgr.showroomId);
+        if (sr && sr.locked) {
+          toast('এই শো-রুম অ্যাকাউন্টটি অ্যাডমিন কর্তৃক লক করা আছে!', 'error');
+          return;
+        }
+        session = { ...session, loggedIn: true, role: 'manager', userId: mgr.id, userName: mgr.name, showroomId: mgr.showroomId, department: 'manager', activeTab: 'manager-portal' };
+        window.accState.open = false;
+        posCart = [];
+        selectedSmartBike = null;
+        savePersistentSession();
+        renderApp();
+        toast(`${mgr.name}-এ স্বাগতম!`);
         return;
       }
 
@@ -590,7 +656,11 @@
     }
 
     function logout() {
-      try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        localStorage.removeItem('BACCHU_GROUP_POS_SESSION_V7');
+        localStorage.removeItem('BACCHU_GROUP_POS_SESSION_V6');
+      } catch (e) {}
       session = {
         loggedIn: false, role: null, userId: null, userName: '', showroomId: null, department: null,
         activeTab: 'pos', filterShowroom: 'ALL', filterPeriod: 'today',
@@ -622,11 +692,11 @@
           app.innerHTML = renderWorkspaceShell();
         }
 
-        // Compact secret revenue selector styling
+        // Compact secret revenue selector styling (stacked full-width above POS form)
         const revSelect = document.getElementById('pos-revenue-code');
         if (revSelect && revSelect.parentElement) {
-          revSelect.parentElement.className = 'px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 flex items-center gap-2 max-w-md';
-          revSelect.className = 'flex-1 bg-white border border-amber-400 rounded px-2 py-1 text-[11px] font-bold text-slate-900';
+          revSelect.parentElement.className = 'w-full px-3.5 py-3 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-1.5';
+          revSelect.className = 'w-full bg-white border border-amber-400 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-slate-900';
         }
 
         // Pending TI badge on nav button
@@ -692,15 +762,21 @@
 
               <div class="mt-8 pt-4 border-t border-white/15 text-[11px] text-blue-300 flex items-center justify-between">
                 <span>Persistent Session POS</span>
-                <span>v7.0 Enterprise</span>
+                <span>v8.0 Enterprise</span>
               </div>
             </div>
 
             <div class="md:col-span-7 p-8 sm:p-10 flex flex-col justify-center bg-white">
-              <div class="mb-6">
-                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">সুরক্ষিত লগইন পোর্টাল</span>
-                <h2 class="text-2xl font-bold text-slate-900 mt-2">সিস্টেমে প্রবেশ করুন</h2>
-                <p class="text-xs text-slate-500 mt-1">একবার লগইন করলে লগআউট না করা পর্যন্ত সেশন স্থায়ী থাকবে</p>
+              <div class="mb-6 flex items-start justify-between gap-2">
+                <div>
+                  <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold">সুরক্ষিত লগইন পোর্টাল</span>
+                  <h2 class="text-2xl font-bold text-slate-900 mt-2">সিস্টেমে প্রবেশ করুন</h2>
+                  <p class="text-xs text-slate-500 mt-1">একবার লগইন করলে লগআউট না করা পর্যন্ত সেশন স্থায়ী থাকবে</p>
+                </div>
+                <button type="button" onclick="toggleFullscreenMode()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
+                  <i data-lucide="${isFullscreenActive ? 'minimize-2' : 'maximize-2'}" class="w-4 h-4"></i>
+                  <span>${isFullscreenActive ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+                </button>
               </div>
 
               <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
@@ -708,7 +784,7 @@
                   <label class="block text-xs font-bold text-slate-700 mb-1.5">ইউজার আইডি / POS কোড (User ID / POS Code)</label>
                   <div class="relative">
                     <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-                    <input id="login-id" type="text" required autocomplete="off" placeholder="যেমন: BM-01, ADMIN, OWNER, DESPATCH, ACCOUNTS" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600" />
+                    <input id="login-id" type="text" required autocomplete="off" placeholder="যেমন: BM-01, MGR-AN02, ADMIN, OWNER, DESPATCH, ACCOUNTS" class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 uppercase focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600" />
                   </div>
                 </div>
 
@@ -752,9 +828,15 @@
                 <p class="text-xs text-slate-300">${escHtml(sr.address)}</p>
               </div>
             </div>
-            <button onclick="logout()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5">
-              <i data-lucide="log-out" class="w-4 h-4"></i> লগআউট
-            </button>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="toggleFullscreenMode()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="${isFullscreenActive ? 'minimize-2' : 'maximize-2'}" class="w-4 h-4"></i>
+                <span>${isFullscreenActive ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+              </button>
+              <button onclick="logout()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="log-out" class="w-4 h-4"></i> লগআউট
+              </button>
+            </div>
           </header>
 
           <div class="flex-1 flex items-center justify-center p-4">
@@ -804,7 +886,9 @@
             ? 'ডেসপাস ও বিআরটিএ'
             : session.role === 'accounts'
               ? 'সেন্ট্রাল একাউন্টস'
-              : (DEPT_META[session.department]?.label || session.role || 'স্টাফ');
+              : session.role === 'manager'
+                ? 'শোরুম ম্যানেজার'
+                : (DEPT_META[session.department]?.label || session.role || 'স্টাফ');
 
       const tabs = getTabsForCurrentSession();
       if (tabs.length === 0) {
@@ -831,6 +915,10 @@
             </div>
 
             <div class="flex items-center gap-2">
+              <button type="button" onclick="toggleFullscreenMode()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="${isFullscreenActive ? 'minimize-2' : 'maximize-2'}" class="w-3.5 h-3.5"></i>
+                <span>${isFullscreenActive ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+              </button>
               ${session.role === 'showroom' ? `
                 <button onclick="switchDepartmentGate()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 flex items-center gap-1.5">
                   <i data-lucide="repeat" class="w-3.5 h-3.5"></i> ডিপার্টমেন্ট পরিবর্তন
@@ -890,7 +978,14 @@
           { id: 'central', icon: 'layout-dashboard', label: 'সেন্ট্রাল ড্যাশবোর্ড ও আয় খাত (১–৩৩)' },
           { id: 'monthly-report', icon: 'file-spreadsheet', label: 'মাসিক রিপোর্ট (কোড ১–৩৩)' },
           { id: 'chassis360', icon: 'search', label: '৩৬০° চেসিস সার্চ ও সব বিল' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'অ্যাকাউন্টস রিপোর্ট ও ব্যয় এন্ট্রি' }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'অ্যাকাউন্টস রিপোর্ট' }
+        ];
+      }
+      if (session.role === 'manager') {
+        return [
+          { id: 'manager-portal', icon: 'briefcase', label: 'ম্যানেজার পোর্টাল ও ব্যয়', highlight: true },
+          { id: 'dept-stock', icon: 'boxes', label: 'শোরুম স্টক' },
+          { id: 'chassis360', icon: 'search', label: '৩৬০° চেসিস সার্চ' }
         ];
       }
       if (session.department === 'sales') {
@@ -900,23 +995,23 @@
           { id: 'ti-receive', icon: 'package-check', label: 'চালান / TI গ্রহণ' },
           { id: 'used-buy', icon: 'refresh-cw', label: 'পুরাতন/রিকন্ডিশন বাইক ক্রয়' },
           { id: 'dept-stock', icon: 'boxes', label: 'বাইক ও মার্চেন্ডাইজার স্টক' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'সেলস রিপোর্ট', highlight: true }
         ];
       }
       if (session.department === 'service') {
         return [
           { id: 'pos', icon: 'wrench', label: 'সার্ভিস বিল পাঞ্চ' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'সার্ভিস রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'সার্ভিস রিপোর্ট', highlight: true }
         ];
       }
       if (session.department === 'parts') {
         return [
           { id: 'pos', icon: 'settings', label: 'পার্টস বিল পাঞ্চ' },
           { id: 'dept-stock', icon: 'boxes', label: 'পার্টস স্টক তালিকা' },
-          { id: 'dept-reports', icon: 'bar-chart-3', label: 'পার্টস রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }
+          { id: 'dept-reports', icon: 'bar-chart-3', label: 'পার্টস রিপোর্ট', highlight: true }
         ];
       }
-      return [{ id: 'dept-reports', icon: 'bar-chart-3', label: 'রিপোর্ট ও ব্যয় এন্ট্রি', highlight: true }];
+      return [{ id: 'dept-reports', icon: 'bar-chart-3', label: 'রিপোর্ট', highlight: true }];
     }
 
     function setActiveTab(tabId) {
@@ -934,6 +1029,7 @@
         case 'used-buy': return renderUsedBikePurchaseSection();
         case 'dept-stock': return renderDepartmentStockSection();
         case 'dept-reports': return renderSeparateDepartmentReportTab();
+        case 'manager-portal': return renderManagerPortalSection();
         case 'despatch-pos': return renderDespatchPOS();
         case 'central': return renderCentralAdminDashboard();
         case 'owner-dash': return renderOwnerDashboard();
@@ -968,381 +1064,383 @@
       const cartSubtotal = posCart.reduce((s, it) => s + (it.isGift ? 0 : (Number(it.rate) * Number(it.qty))), 0);
 
       return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div>
-                <h2 class="text-lg font-bold text-slate-900">${DEPT_META[dept].label} — বিল পাঞ্চ ও ডিটেলস এন্ট্রি</h2>
-                <p class="text-xs text-slate-500">ক্রমানুসারে: গাড়ি -> মার্চেন্ডাইজার/গিফট -> ক্রেতা (বাংলা ও ইংলিশ আলাদা ঘর) -> জামিনদার ১ ও ২</p>
-              </div>
-              <span class="px-3 py-1 rounded-xl bg-blue-50 text-blue-800 text-xs font-bold">তারিখ: ${toBn(TODAY)} (${TODAY})</span>
-            </div>
-
-            <!-- SECRET REVENUE SUB-HEAD SELECTOR -->
-            <div class="p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300">
-              <label class="block text-xs font-extrabold text-amber-950 mb-1.5">
-                <i data-lucide="eye-off" class="w-4 h-4 inline mr-1 text-amber-700"></i>
-                আয়ের খাত নির্বাচন করুন (ম্যামোতে প্রিন্ট হবে না) *
-              </label>
-              <select id="pos-revenue-code" class="w-full bg-white border border-amber-400 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
-                ${deptHeads.map(h => `<option value="${h.code}">[কোড ${toBn(h.code)}] ${escHtml(h.title)}</option>`).join('')}
-              </select>
-            </div>
-
-            ${dept === 'sales' ? `
-              <!-- 1. BIKE PICKER -->
-              <div class="p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200 space-y-3">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-extrabold text-blue-950 flex items-center gap-1.5">
-                    <i data-lucide="bike" class="w-4 h-4 text-blue-700"></i> ১. গাড়ি / বাইক নির্বাচন (মডেল ও চেসিসের শেষ ৫ সংখ্যা)
-                  </span>
-                  <span class="text-[11px] font-bold text-blue-700">স্টকে বাইক: ${toBn(showroomBikes.length)} টি</span>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                  <div>
-                    <label class="block font-bold text-slate-700 mb-1">বাইক মডেল সিলেক্ট করুন (Model)</label>
-                    <select id="pos-model-select" onchange="handleSmartModelSelect(this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold text-slate-900">
-                      <option value="">-- সকল মডেল / মডেল বাছাই করুন --</option>
-                      ${uniqueBikeModels.map(m => `<option value="${escHtml(m.code)}">${escHtml(m.name)} (${escHtml(m.brand)})</option>`).join('')}
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-700 mb-1">চেসিস নম্বর বা শেষ ৫ সংখ্যা লিখুন *</label>
-                    <input id="pos-chassis-input" list="chassis-smart-list" oninput="handleSmartChassisInput(this.value)" placeholder="যেমন: 88001 বা 94321 লিখুন..." class="w-full bg-white border-2 border-blue-500 rounded-xl px-3 py-2 font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
-                    <datalist id="chassis-smart-list">
-                      ${showroomBikes.map(b => `<option value="${escHtml(b.chassis)}">${escHtml(b.name)} — ${escHtml(b.color)} (শেষ ৫: ${escHtml(b.chassis.slice(-5))})</option>`).join('')}
-                    </datalist>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-white p-2.5 rounded-xl border border-blue-200">
-                  <div>
-                    <span class="text-[10px] text-slate-500 block">ইঞ্জিন নম্বর (Auto)</span>
-                    <input id="auto-bike-engine" readonly value="${escHtml(selectedSmartBike?.engine || '')}" placeholder="অটো আসবে" class="w-full font-mono font-bold text-slate-900 bg-transparent focus:outline-none" />
-                  </div>
-                  <div>
-                    <span class="text-[10px] text-slate-500 block">কালার (Auto)</span>
-                    <input id="auto-bike-color" readonly value="${escHtml(selectedSmartBike?.color || '')}" placeholder="অটো আসবে" class="w-full font-bold text-blue-700 bg-transparent focus:outline-none" />
-                  </div>
-                  <div>
-                    <span class="text-[10px] text-slate-500 block">কন্ডিশন ও CC (Auto)</span>
-                    <input id="auto-bike-cond" readonly value="${selectedSmartBike ? (selectedSmartBike.isUsed ? 'Recondition' : 'Brand New') + ' • ' + (selectedSmartBike.cc || '') : ''}" placeholder="অটো আসবে" class="w-full font-bold text-slate-800 bg-transparent focus:outline-none" />
-                  </div>
-                  <div>
-                    <span class="text-[10px] text-slate-500 block">নির্ধারিত মূল্য (Admin Fixed ৳)</span>
-                    <input id="auto-bike-price" readonly value="${selectedSmartBike ? fmtMoney(selectedSmartBike.sellPrice) : ''}" placeholder="অ্যাডমিন মূল্য" class="w-full font-extrabold text-emerald-700 bg-slate-100 rounded px-2 py-0.5 border border-slate-200 cursor-not-allowed" />
-                  </div>
-                </div>
-
-                ${selectedSmartBike ? `
-                  <div class="flex items-center justify-between bg-emerald-100 border border-emerald-300 text-emerald-950 px-3 py-2 rounded-xl text-xs">
-                    <span class="font-bold">✅ ম্যাচ হয়েছে: ${escHtml(selectedSmartBike.name)} | Chassis: <span class="font-mono">${escHtml(selectedSmartBike.chassis)}</span></span>
-                    <button type="button" onclick="addMatchedBikeToCart()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow">
-                      + বাইক কার্টে যোগ করুন
-                    </button>
-                  </div>
-                ` : ''}
-              </div>
-
-              <!-- 2. MERCHANDISER / GIFT PICKER -->
-              <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                <div class="font-extrabold text-slate-800">২. মার্চেন্ডাইজার / গিফট যোগ করুন (হেলমেট, লক, বাম্পার, গ্লাভস, কভার)</div>
-                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                  <select id="pos-merch-picker" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold">
-                    <option value="">-- মার্চেন্ডাইজার / গিফট আইটেম বাছাই করুন --</option>
-                    ${showroomMerch.map(m => `<option value="${escHtml(m.id)}">[${escHtml(m.code)}] ${escHtml(m.name)} (স্টক: ${toBn(m.qty)}) — ${fmtMoney(m.sellPrice)}</option>`).join('')}
-                  </select>
-                  <input id="pos-merch-qty" type="number" value="1" min="1" class="w-16 bg-white border border-slate-300 rounded-xl px-2 py-2 text-center font-bold" />
-                  <label class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-100 border border-amber-300 font-bold text-amber-950 cursor-pointer shrink-0">
-                    <input id="pos-merch-gift" type="checkbox" class="rounded text-amber-600" /> ফ্রী গিফট (Free)
-                  </label>
-                  <button type="button" onclick="addMerchToCart()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0">
-                    + যোগ করুন
-                  </button>
-                </div>
-              </div>
-            ` : `
-              <!-- SERVICE / PARTS ITEM PICKER -->
-              <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
-                <div class="text-xs font-bold text-blue-950">স্টক / ক্যাটালগ থেকে আইটেম যুক্ত করুন</div>
-                <div class="flex flex-col sm:flex-row gap-2">
-                  <select id="pos-item-picker" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
-                    <option value="">-- আইটেম বাছাই করুন --</option>
-                    ${dept === 'parts'
-                      ? showroomParts.map(s => `<option value="STK:${escHtml(s.id)}">[${escHtml(s.code)}] ${escHtml(s.name)} (স্টক: ${toBn(s.qty)}) — ${fmtMoney(s.sellPrice)}</option>`).join('')
-                      : serviceCatalog.map(c => `<option value="CAT:${escHtml(c.code)}">[${escHtml(c.code)}] ${escHtml(c.name)} — ${fmtMoney(c.sellPrice)}</option>`).join('')
-                    }
-                  </select>
-                  <input id="pos-item-qty" type="number" value="1" min="1" class="w-20 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-center" />
-                  <button type="button" onclick="addSelectedToCart()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">
-                    + কার্টে যোগ
-                  </button>
-                </div>
-                ${dept === 'service' ? `
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-blue-200/70">
-                    <input id="srv-custom-name" type="text" placeholder="কাস্টম কাজের বিবরণ / Custom Work" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs" />
-                    <input id="srv-custom-rate" type="number" placeholder="চার্জ / Fee (৳)" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold" />
-                    <button type="button" onclick="addCustomServiceToCart()" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-1.5">+ কাস্টম সার্ভিস</button>
-                  </div>
-                ` : ''}
-              </div>
-            `}
-
-            <!-- Cart Table -->
-            <div class="overflow-x-auto border border-slate-200 rounded-xl">
-              <table class="w-full text-xs text-left border-collapse">
-                <thead>
-                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
-                    <th class="p-2.5">বিবরণ ও চেসিস / Description</th>
-                    <th class="p-2.5 text-center w-16">সংখ্যা</th>
-                    <th class="p-2.5 text-right w-28">দর (৳)</th>
-                    <th class="p-2.5 text-right w-28">মোট (৳)</th>
-                    <th class="p-2.5 text-center w-10"></th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${posCart.length === 0 ? `
-                    <tr><td colspan="5" class="p-5 text-center text-slate-400">কার্টে কোনো আইটেম যোগ করা হয়নি / Cart is empty</td></tr>
-                  ` : posCart.map((it, idx) => `
-                    <tr>
-                      <td class="p-2.5 font-semibold">
-                        ${escHtml(it.name)} ${it.isGift ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">FREE GIFT</span>' : ''}
-                        ${it.chassis ? `<div class="text-[10px] font-mono text-slate-500">Color: ${escHtml(it.color)} | Chassis: ${escHtml(it.chassis)} | Engine: ${escHtml(it.engine)}</div>` : ''}
-                      </td>
-                      <td class="p-2.5 text-center font-bold">${toBn(it.qty)}</td>
-                      <td class="p-2.5 text-right font-bold">
-                        ${it.isGift ? '<span class="text-amber-700">ফ্রী (৳ ০)</span>' : fmtMoney(it.rate)}
-                      </td>
-                      <td class="p-2.5 text-right font-extrabold">${it.isGift ? '৳ ০' : fmtMoney(it.rate * it.qty)}</td>
-                      <td class="p-2.5 text-center">
-                        <button onclick="removeCartItem(${idx})" class="text-rose-600 hover:text-rose-800 font-bold">✕</button>
-                      </td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-
-            <!-- 3. CUSTOMER DETAILS -->
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-slate-900">৩. ক্রেতার বিস্তারিত তথ্য (বাংলা ও ইংরেজি আলাদা ঘর)</span>
-                <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">বাংলা ঘর + ইংলিশ ঘর</span>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-0.5">ক্রেতার নাম (বাংলায়) *</label>
-                  <input id="pos-cust-name-bn" type="text" placeholder="যেমন: মোঃ তানভীর আহমেদ" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Customer Name (In English) *</label>
-                  <input id="pos-cust-name-en" type="text" placeholder="e.g. Md. Tanvir Ahmed" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 font-semibold" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-700 mb-0.5">মোবাইল নম্বর / Mobile Number *</label>
-                  <input id="pos-cust-phone" type="text" placeholder="017XXXXXXXX" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
-                </div>
-                <div>
-                  <label class="block text-[11px] font-bold text-blue-900 mb-0.5">ক্রেতার NID নম্বর / National ID ${dept === 'sales' ? '*' : ''}</label>
-                  <input id="pos-cust-nid" type="text" placeholder="জাতীয় পরিচয়পত্র নম্বর / NID" class="w-full bg-white border border-blue-300 rounded-xl px-3 py-2 font-mono font-bold" />
-                </div>
-                ${dept === 'sales' ? `
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">পিতার নাম (বাংলায়)</label>
-                    <input id="pos-cust-father-bn" type="text" placeholder="পিতার নাম বাংলায়" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Father's Name (In English)</label>
-                    <input id="pos-cust-father-en" type="text" placeholder="Father's Name in English" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">মাতার নাম (বাংলায়)</label>
-                    <input id="pos-cust-mother-bn" type="text" placeholder="মাতার নাম বাংলায়" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Mother's Name (In English)</label>
-                    <input id="pos-cust-mother-en" type="text" placeholder="Mother's Name in English" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">গ্রাম ও ডাকঘর (বাংলায়)</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <input id="pos-cust-village-bn" type="text" placeholder="গ্রাম (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
-                      <input id="pos-cust-post-bn" type="text" placeholder="ডাকঘর (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Village & Post (In English)</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <input id="pos-cust-village-en" type="text" placeholder="Village (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
-                      <input id="pos-cust-post-en" type="text" placeholder="Post Office (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">থানা ও জেলা (বাংলায়)</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <input id="pos-cust-thana-bn" type="text" placeholder="থানা (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
-                      <input id="pos-cust-district-bn" type="text" placeholder="জেলা (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Thana & District (In English)</label>
-                    <div class="grid grid-cols-2 gap-1.5">
-                      <input id="pos-cust-thana-en" type="text" placeholder="Thana (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
-                      <input id="pos-cust-district-en" type="text" placeholder="District (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
-                    </div>
-                  </div>
-                ` : `
-                  <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">ঠিকানা (বাংলায়)</label>
-                    <input id="pos-cust-village-bn" type="text" placeholder="ঠিকানা বাংলায়" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Address (In English)</label>
-                    <input id="pos-cust-village-en" type="text" placeholder="Address in English" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2" />
-                  </div>
-                  <div class="sm:col-span-2">
-                    <label class="block text-[11px] font-bold text-slate-600 mb-0.5">বাইকের চেসিস নম্বর / Bike Chassis No (Optional)</label>
-                    <input id="pos-srv-chassis" type="text" placeholder="MD625..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono uppercase" />
-                  </div>
-                `}
-              </div>
-            </div>
-
-            ${dept === 'sales' ? `
-              <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3 text-xs">
-                <div class="flex items-center justify-between">
-                  <span class="font-extrabold text-indigo-950">৪. জামিনদার ১ ও ৫. জামিনদার ২ (বাংলা ও ইংরেজি আলাদা ঘর)</span>
-                  <span class="text-[10px] font-bold text-indigo-700">১ম ও ২য় জামিনদার</span>
-                </div>
-                <div class="p-3 rounded-xl bg-white border border-indigo-200 space-y-2">
-                  <div class="font-extrabold text-slate-900">৪. জামিনদার ১ (1st Guarantor):</div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <input id="g1-name-bn" placeholder="১ম জামিনদারের নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-name-en" placeholder="1st Guarantor Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-phone" placeholder="মোবাইল / Mobile" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-nid" placeholder="১ম জামিনদারের NID নং *" class="bg-blue-50/60 border border-blue-300 rounded-lg px-2.5 py-1.5 font-mono font-bold" />
-                    <input id="g1-father-bn" placeholder="পিতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-father-en" placeholder="Father's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-mother-bn" placeholder="মাতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-mother-en" placeholder="Mother's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-village-bn" placeholder="গ্রাম ও ডাকঘর (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-village-en" placeholder="Village & Post (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-thana-bn" placeholder="থানা ও জেলা (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g1-thana-en" placeholder="Thana & District (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                  </div>
-                </div>
-                <div class="p-3 rounded-xl bg-white border border-indigo-200 space-y-2">
-                  <div class="font-extrabold text-slate-900">৫. জামিনদার ২ (2nd Guarantor):</div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    <input id="g2-name-bn" placeholder="২য় জামিনদারের নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-name-en" placeholder="2nd Guarantor Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-phone" placeholder="মোবাইল / Mobile" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-nid" placeholder="২য় জামিনদারের NID নং *" class="bg-blue-50/60 border border-blue-300 rounded-lg px-2.5 py-1.5 font-mono font-bold" />
-                    <input id="g2-father-bn" placeholder="পিতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-father-en" placeholder="Father's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-mother-bn" placeholder="মাতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-mother-en" placeholder="Mother's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-village-bn" placeholder="গ্রাম ও ডাকঘর (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-village-en" placeholder="Village & Post (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-thana-bn" placeholder="থানা ও জেলা (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
-                    <input id="g2-thana-en" placeholder="Thana & District (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
-                  </div>
-                </div>
-              </div>
-            ` : ''}
+        <div class="space-y-4">
+          <!-- REVENUE HEAD SELECTOR STACKED FULL-WIDTH ABOVE POS FORM (EXCLUDED FROM PRINTED MEMOS) -->
+          <div class="w-full p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300">
+            <label class="block text-xs font-extrabold text-amber-950 mb-1.5">
+              <i data-lucide="eye-off" class="w-4 h-4 inline mr-1 text-amber-700"></i>
+              আয়ের খাত নির্বাচন করুন (ম্যামোতে প্রিন্ট হবে না) *
+            </label>
+            <select id="pos-revenue-code" class="w-full bg-white border border-amber-400 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500">
+              ${deptHeads.map(h => `<option value="${h.code}">[কোড ${toBn(h.code)}] ${escHtml(h.title)}</option>`).join('')}
+            </select>
           </div>
 
-          <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 h-fit">
-            <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 class="text-base font-bold text-slate-900">৬. মোট অ্যামাউন্ট, ডিসকাউন্ট, পেমেন্ট ও বাকি</h3>
-              <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Multi-Mode Payment</span>
-            </div>
-
-            <div class="p-3.5 rounded-2xl bg-slate-900 text-white space-y-1 text-xs">
-              <div class="flex justify-between"><span>মোট অ্যামাউন্ট / Gross Total:</span><span class="font-bold">${fmtMoney(cartSubtotal)}</span></div>
-              <div class="flex justify-between text-base font-extrabold text-amber-300 pt-1 border-t border-slate-700">
-                <span>ডিসকাউন্ট বাদে প্রদেয় / Net Payable:</span><span id="pos-net-display">${fmtMoney(cartSubtotal)}</span>
-              </div>
-            </div>
-
-            <div class="text-xs">
-              <label class="block font-bold text-slate-600 mb-1">ডিসকাউন্ট / Special Discount (৳)</label>
-              <input id="pos-discount" type="number" value="0" min="0" oninput="recalcPosPayment()" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold text-rose-600" />
-            </div>
-
-            <div class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-1.5 text-xs">
-              <label class="block font-extrabold text-emerald-950">নগদ জমা (Cash Paid ৳)</label>
-              <input id="pay-cash-amt" type="number" value="${cartSubtotal}" min="0" oninput="recalcPosPayment()" placeholder="নগদ টাকার পরিমাণ লিখুন" class="w-full bg-white border-2 border-emerald-500 rounded-xl px-3 py-2 text-sm font-extrabold text-emerald-950" />
-            </div>
-
-            <div class="p-3 rounded-2xl bg-pink-50/70 border border-pink-200 space-y-2 text-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-extrabold text-pink-950">মোবাইল ব্যাংকিং (বিকাশ / নগদ / রকেট)</span>
-                <select id="pay-mfs-provider" class="bg-white border border-pink-300 rounded-lg px-2 py-1 font-bold text-pink-900">
-                  <option value="bKash">bKash (বিকাশ)</option>
-                  <option value="Nagad">Nagad (নগদ)</option>
-                  <option value="Rocket">Rocket (রকেট)</option>
-                </select>
-              </div>
-              <div class="grid grid-cols-3 gap-2">
-                <input id="pay-mfs-amt" type="number" value="0" min="0" oninput="recalcPosPayment()" placeholder="টাকা (৳)" class="bg-white border border-pink-300 rounded-xl px-2.5 py-2 font-extrabold text-pink-950" />
-                <input id="pay-mfs-sender" type="text" placeholder="সেন্ডার নম্বর *" class="bg-white border border-pink-300 rounded-xl px-2.5 py-2 font-semibold" />
-                <input id="pay-mfs-trx" type="text" placeholder="TrxID নম্বর *" class="bg-white border border-pink-300 rounded-xl px-2.5 py-2 font-mono uppercase font-bold" />
-              </div>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-2 text-xs">
-              <div class="font-extrabold text-sky-950">ব্যাংক ট্রান্সফার / চেক পেমেন্ট (Bank / Cheque)</div>
-              <div class="grid grid-cols-2 gap-2">
-                <input id="pay-bank-amt" type="number" value="0" min="0" oninput="recalcPosPayment()" placeholder="ব্যাংক জমা টাকা (৳)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-extrabold text-sky-950" />
-                <input id="pay-bank-name" type="text" placeholder="ব্যাংকের নাম (যেমন: Islami Bank)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-semibold" />
-                <input id="pay-bank-acc" type="text" placeholder="অ্যাকাউন্ট / ব্রাঞ্চ নং" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-mono" />
-                <input id="pay-cheque-no" type="text" placeholder="চেক নং ও তারিখ (যদি থাকে)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-mono uppercase" />
-              </div>
-            </div>
-
-            <div id="pay-verification-box" class="p-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 text-xs space-y-1">
-              <div class="flex justify-between font-bold text-slate-800">
-                <span>মোট জমাকৃত টাকা (নগদ + মোবাইল + ব্যাংক):</span>
-                <span id="pay-total-collected" class="font-extrabold text-emerald-800">${fmtMoney(cartSubtotal)}</span>
-              </div>
-              <div id="pay-status-banner" class="font-extrabold text-emerald-900 pt-1">
-                ✅ টোটাল পেমেন্ট মিলেছে — অবশিষ্ট বাকি: ৳ ০
-              </div>
-            </div>
-
-            <div id="pos-inst-box" class="hidden p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 space-y-2.5 text-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-extrabold text-rose-950">অবশিষ্ট বাকি ও কিস্তি শিডিউল</span>
-                <span id="pos-principal-due-badge" class="px-2 py-0.5 rounded bg-rose-600 text-white font-bold">মূল বাকি: ৳ ০</span>
-              </div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
-                  <label class="block text-[10px] font-bold text-slate-700">চার্জ হার (%/মাস)</label>
-                  <input id="pos-comm-rate" type="number" value="1.5" step="0.1" oninput="recalcPosPayment()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+                  <h2 class="text-lg font-bold text-slate-900">${DEPT_META[dept].label} — বিল পাঞ্চ ও ডিটেলস এন্ট্রি</h2>
+                  <p class="text-xs text-slate-500">ক্রমানুসারে: গাড়ি -> মার্চেন্ডাইজার/গিফট -> ক্রেতা (বাংলা ও ইংলিশ আলাদা ঘর) -> জামিনদার ১ ও ২</p>
                 </div>
-                <div>
-                  <label class="block text-[10px] font-bold text-slate-700">কিস্তি (মাস)</label>
-                  <input id="pos-comm-months" type="number" value="10" min="1" oninput="recalcPosPayment()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+                <span class="px-3 py-1 rounded-xl bg-blue-50 text-blue-800 text-xs font-bold">তারিখ: ${toBn(TODAY)} (${TODAY})</span>
+              </div>
+
+              ${dept === 'sales' ? `
+                <!-- 1. BIKE PICKER -->
+                <div class="p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-200 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-blue-950 flex items-center gap-1.5">
+                      <i data-lucide="bike" class="w-4 h-4 text-blue-700"></i> ১. গাড়ি / বাইক নির্বাচন (মডেল ও চেসিসের শেষ ৫ সংখ্যা)
+                    </span>
+                    <span class="text-[11px] font-bold text-blue-700">স্টকে বাইক: ${toBn(showroomBikes.length)} টি</span>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">বাইক মডেল সিলেক্ট করুন (Model)</label>
+                      <select id="pos-model-select" onchange="handleSmartModelSelect(this.value)" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold text-slate-900">
+                        <option value="">-- সকল মডেল / মডেল বাছাই করুন --</option>
+                        ${uniqueBikeModels.map(m => `<option value="${escHtml(m.code)}">${escHtml(m.name)} (${escHtml(m.brand)})</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block font-bold text-slate-700 mb-1">চেসিস নম্বর বা শেষ ৫ সংখ্যা লিখুন *</label>
+                      <input id="pos-chassis-input" list="chassis-smart-list" oninput="handleSmartChassisInput(this.value)" placeholder="যেমন: 88001 বা 94321 লিখুন..." class="w-full bg-white border-2 border-blue-500 rounded-xl px-3 py-2 font-mono font-bold uppercase text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      <datalist id="chassis-smart-list">
+                        ${showroomBikes.map(b => `<option value="${escHtml(b.chassis)}">${escHtml(b.name)} — ${escHtml(b.color)} (শেষ ৫: ${escHtml(b.chassis.slice(-5))})</option>`).join('')}
+                      </datalist>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-white p-2.5 rounded-xl border border-blue-200">
+                    <div>
+                      <span class="text-[10px] text-slate-500 block">ইঞ্জিন নম্বর (Auto)</span>
+                      <input id="auto-bike-engine" readonly value="${escHtml(selectedSmartBike?.engine || '')}" placeholder="অটো আসবে" class="w-full font-mono font-bold text-slate-900 bg-transparent focus:outline-none" />
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-500 block">কালার (Auto)</span>
+                      <input id="auto-bike-color" readonly value="${escHtml(selectedSmartBike?.color || '')}" placeholder="অটো আসবে" class="w-full font-bold text-blue-700 bg-transparent focus:outline-none" />
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-500 block">কন্ডিশন ও CC (Auto)</span>
+                      <input id="auto-bike-cond" readonly value="${selectedSmartBike ? (selectedSmartBike.isUsed ? 'Recondition' : 'Brand New') + ' • ' + (selectedSmartBike.cc || '') : ''}" placeholder="অটো আসবে" class="w-full font-bold text-slate-800 bg-transparent focus:outline-none" />
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-500 block">নির্ধারিত মূল্য (Admin Fixed ৳)</span>
+                      <input id="auto-bike-price" readonly value="${selectedSmartBike ? fmtMoney(selectedSmartBike.sellPrice) : ''}" placeholder="অ্যাডমিন মূল্য" class="w-full font-extrabold text-emerald-700 bg-slate-100 rounded px-2 py-0.5 border border-slate-200 cursor-not-allowed" />
+                    </div>
+                  </div>
+
+                  ${selectedSmartBike ? `
+                    <div class="flex items-center justify-between bg-emerald-100 border border-emerald-300 text-emerald-950 px-3 py-2 rounded-xl text-xs">
+                      <span class="font-bold">✅ ম্যাচ হয়েছে: ${escHtml(selectedSmartBike.name)} | Chassis: <span class="font-mono">${escHtml(selectedSmartBike.chassis)}</span></span>
+                      <button type="button" onclick="addMatchedBikeToCart()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow">
+                        + বাইক কার্টে যোগ করুন
+                      </button>
+                    </div>
+                  ` : ''}
                 </div>
-                <div>
-                  <label class="block text-[10px] font-bold text-slate-700">মাসের কিস্তি তারিখ</label>
-                  <input id="pos-inst-day" type="number" min="1" max="31" value="10" placeholder="১০" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+
+                <!-- 2. MERCHANDISER / GIFT PICKER -->
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                  <div class="font-extrabold text-slate-800">২. মার্চেন্ডাইজার / গিফট যোগ করুন (হেলমেট, লক, বাম্পার, গ্লাভস, কভার)</div>
+                  <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <select id="pos-merch-picker" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold">
+                      <option value="">-- মার্চেন্ডাইজার / গিফট আইটেম বাছাই করুন --</option>
+                      ${showroomMerch.map(m => `<option value="${escHtml(m.id)}">[${escHtml(m.code)}] ${escHtml(m.name)} (স্টক: ${toBn(m.qty)}) — ${fmtMoney(m.sellPrice)}</option>`).join('')}
+                    </select>
+                    <input id="pos-merch-qty" type="number" value="1" min="1" class="w-16 bg-white border border-slate-300 rounded-xl px-2 py-2 text-center font-bold" />
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-100 border border-amber-300 font-bold text-amber-950 cursor-pointer shrink-0">
+                      <input id="pos-merch-gift" type="checkbox" class="rounded text-amber-600" /> ফ্রী গিফট (Free)
+                    </label>
+                    <button type="button" onclick="addMerchToCart()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold shrink-0">
+                      + যোগ করুন
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label class="block text-[10px] font-bold text-slate-700">পরবর্তী তারিখ</label>
-                  <input id="pos-next-due" type="date" value="${new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]}" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+              ` : `
+                <!-- SERVICE / PARTS ITEM PICKER -->
+                <div class="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
+                  <div class="text-xs font-bold text-blue-950">স্টক / ক্যাটালগ থেকে আইটেম যুক্ত করুন</div>
+                  <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="pos-item-picker" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+                      <option value="">-- আইটেম বাছাই করুন --</option>
+                      ${dept === 'parts'
+                        ? showroomParts.map(s => `<option value="STK:${escHtml(s.id)}">[${escHtml(s.code)}] ${escHtml(s.name)} (স্টক: ${toBn(s.qty)}) — ${fmtMoney(s.sellPrice)}</option>`).join('')
+                        : serviceCatalog.map(c => `<option value="CAT:${escHtml(c.code)}">[${escHtml(c.code)}] ${escHtml(c.name)} — ${fmtMoney(c.sellPrice)}</option>`).join('')
+                      }
+                    </select>
+                    <input id="pos-item-qty" type="number" value="1" min="1" class="w-20 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-center" />
+                    <button type="button" onclick="addSelectedToCart()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">
+                      + কার্টে যোগ
+                    </button>
+                  </div>
+                  ${dept === 'service' ? `
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-blue-200/70">
+                      <input id="srv-custom-name" type="text" placeholder="কাস্টম কাজের বিবরণ / Custom Work" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs" />
+                      <input id="srv-custom-rate" type="number" placeholder="চার্জ / Fee (৳)" class="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold" />
+                      <button type="button" onclick="addCustomServiceToCart()" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-1.5">+ কাস্টম সার্ভিস</button>
+                    </div>
+                  ` : ''}
+                </div>
+              `}
+
+              <!-- Cart Table -->
+              <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                      <th class="p-2.5">বিবরণ ও চেসিস / Description</th>
+                      <th class="p-2.5 text-center w-16">সংখ্যা</th>
+                      <th class="p-2.5 text-right w-28">দর (৳)</th>
+                      <th class="p-2.5 text-right w-28">মোট (৳)</th>
+                      <th class="p-2.5 text-center w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${posCart.length === 0 ? `
+                      <tr><td colspan="5" class="p-5 text-center text-slate-400">কার্টে কোনো আইটেম যোগ করা হয়নি / Cart is empty</td></tr>
+                    ` : posCart.map((it, idx) => `
+                      <tr>
+                        <td class="p-2.5 font-semibold">
+                          ${escHtml(it.name)} ${it.isGift ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">FREE GIFT</span>' : ''}
+                          ${it.chassis ? `<div class="text-[10px] font-mono text-slate-500">Color: ${escHtml(it.color)} | Chassis: ${escHtml(it.chassis)} | Engine: ${escHtml(it.engine)}</div>` : ''}
+                        </td>
+                        <td class="p-2.5 text-center font-bold">${toBn(it.qty)}</td>
+                        <td class="p-2.5 text-right font-bold">
+                          ${it.isGift ? '<span class="text-amber-700">ফ্রী (৳ ০)</span>' : fmtMoney(it.rate)}
+                        </td>
+                        <td class="p-2.5 text-right font-extrabold">${it.isGift ? '৳ ০' : fmtMoney(it.rate * it.qty)}</td>
+                        <td class="p-2.5 text-center">
+                          <button onclick="removeCartItem(${idx})" class="text-rose-600 hover:text-rose-800 font-bold">✕</button>
+                        </td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- 3. CUSTOMER DETAILS -->
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-slate-900">৩. ক্রেতার বিস্তারিত তথ্য (বাংলা ও ইংরেজি আলাদা ঘর)</span>
+                  <span class="text-[10px] font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">বাংলা ঘর + ইংলিশ ঘর</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">ক্রেতার নাম (বাংলায়) *</label>
+                    <input id="pos-cust-name-bn" type="text" placeholder="যেমন: মোঃ তানভীর আহমেদ" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Customer Name (In English) *</label>
+                    <input id="pos-cust-name-en" type="text" placeholder="e.g. Md. Tanvir Ahmed" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-700 mb-0.5">মোবাইল নম্বর / Mobile Number *</label>
+                    <input id="pos-cust-phone" type="text" placeholder="017XXXXXXXX" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-blue-900 mb-0.5">ক্রেতার NID নম্বর / National ID ${dept === 'sales' ? '*' : ''}</label>
+                    <input id="pos-cust-nid" type="text" placeholder="জাতীয় পরিচয়পত্র নম্বর / NID" class="w-full bg-white border border-blue-300 rounded-xl px-3 py-2 font-mono font-bold" />
+                  </div>
+                  ${dept === 'sales' ? `
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-700 mb-0.5">পিতার নাম (বাংলায়)</label>
+                      <input id="pos-cust-father-bn" type="text" placeholder="পিতার নাম বাংলায়" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Father's Name (In English)</label>
+                      <input id="pos-cust-father-en" type="text" placeholder="Father's Name in English" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-700 mb-0.5">মাতার নাম (বাংলায়)</label>
+                      <input id="pos-cust-mother-bn" type="text" placeholder="মাতার নাম বাংলায়" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Mother's Name (In English)</label>
+                      <input id="pos-cust-mother-en" type="text" placeholder="Mother's Name in English" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-700 mb-0.5">গ্রাম ও ডাকঘর (বাংলায়)</label>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <input id="pos-cust-village-bn" type="text" placeholder="গ্রাম (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
+                        <input id="pos-cust-post-bn" type="text" placeholder="ডাকঘর (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Village & Post (In English)</label>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <input id="pos-cust-village-en" type="text" placeholder="Village (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
+                        <input id="pos-cust-post-en" type="text" placeholder="Post Office (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-700 mb-0.5">থানা ও জেলা (বাংলায়)</label>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <input id="pos-cust-thana-bn" type="text" placeholder="থানা (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
+                        <input id="pos-cust-district-bn" type="text" placeholder="জেলা (বাংলা)" class="bg-white border border-slate-300 rounded-xl px-2.5 py-2" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Thana & District (In English)</label>
+                      <div class="grid grid-cols-2 gap-1.5">
+                        <input id="pos-cust-thana-en" type="text" placeholder="Thana (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
+                        <input id="pos-cust-district-en" type="text" placeholder="District (English)" class="bg-white border border-blue-200 rounded-xl px-2.5 py-2" />
+                      </div>
+                    </div>
+                  ` : `
+                    <div>
+                      <label class="block text-[11px] font-bold text-slate-700 mb-0.5">ঠিকানা (বাংলায়)</label>
+                      <input id="pos-cust-village-bn" type="text" placeholder="ঠিকানা বাংলায়" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-blue-900 mb-0.5">Address (In English)</label>
+                      <input id="pos-cust-village-en" type="text" placeholder="Address in English" class="w-full bg-white border border-blue-200 rounded-xl px-3 py-2" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="block text-[11px] font-bold text-slate-600 mb-0.5">বাইকের চেসিস নম্বর / Bike Chassis No (Optional)</label>
+                      <input id="pos-srv-chassis" type="text" placeholder="MD625..." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono uppercase" />
+                    </div>
+                  `}
                 </div>
               </div>
-              <div id="pos-emi-preview" class="p-2.5 rounded-xl bg-white border border-rose-200 font-extrabold text-rose-900 leading-relaxed">
-                মোট প্রদেয় বকেয়া: ৳ ০ | মাসিক কিস্তি: ৳ ০
-              </div>
+
+              ${dept === 'sales' ? `
+                <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-extrabold text-indigo-950">৪. জামিনদার ১ ও ৫. জামিনদার ২ (বাংলা ও ইংরেজি আলাদা ঘর)</span>
+                    <span class="text-[10px] font-bold text-indigo-700">১ম ও ২য় জামিনদার</span>
+                  </div>
+                  <div class="p-3 rounded-xl bg-white border border-indigo-200 space-y-2">
+                    <div class="font-extrabold text-slate-900">৪. জামিনদার ১ (1st Guarantor):</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input id="g1-name-bn" placeholder="১ম জামিনদারের নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-name-en" placeholder="1st Guarantor Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-phone" placeholder="মোবাইল / Mobile" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-nid" placeholder="১ম জামিনদারের NID নং *" class="bg-blue-50/60 border border-blue-300 rounded-lg px-2.5 py-1.5 font-mono font-bold" />
+                      <input id="g1-father-bn" placeholder="পিতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-father-en" placeholder="Father's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-mother-bn" placeholder="মাতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-mother-en" placeholder="Mother's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-village-bn" placeholder="গ্রাম ও ডাকঘর (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-village-en" placeholder="Village & Post (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-thana-bn" placeholder="থানা ও জেলা (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g1-thana-en" placeholder="Thana & District (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                    </div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-white border border-indigo-200 space-y-2">
+                    <div class="font-extrabold text-slate-900">৫. জামিনদার ২ (2nd Guarantor):</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <input id="g2-name-bn" placeholder="২য় জামিনদারের নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-name-en" placeholder="2nd Guarantor Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-phone" placeholder="মোবাইল / Mobile" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-nid" placeholder="২য় জামিনদারের NID নং *" class="bg-blue-50/60 border border-blue-300 rounded-lg px-2.5 py-1.5 font-mono font-bold" />
+                      <input id="g2-father-bn" placeholder="পিতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-father-en" placeholder="Father's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-mother-bn" placeholder="মাতার নাম (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-mother-en" placeholder="Mother's Name (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-village-bn" placeholder="গ্রাম ও ডাকঘর (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-village-en" placeholder="Village & Post (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-thana-bn" placeholder="থানা ও জেলা (বাংলায়)" class="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5" />
+                      <input id="g2-thana-en" placeholder="Thana & District (English)" class="bg-blue-50/40 border border-blue-200 rounded-lg px-2.5 py-1.5" />
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
             </div>
 
-            <button onclick="completePosCheckout()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-bold text-sm shadow-lg shadow-blue-700/25 transition flex items-center justify-center gap-2">
-              <i data-lucide="printer" class="w-4 h-4"></i> বিল পাঞ্চ করুন ও ম্যামো প্রিন্ট করুন
-            </button>
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 h-fit">
+              <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h3 class="text-base font-bold text-slate-900">৬. মোট অ্যামাউন্ট, ডিসকাউন্ট, পেমেন্ট ও বাকি</h3>
+                <span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">Multi-Mode Payment</span>
+              </div>
+
+              <div class="p-3.5 rounded-2xl bg-slate-900 text-white space-y-1 text-xs">
+                <div class="flex justify-between"><span>মোট অ্যামাউন্ট / Gross Total:</span><span class="font-bold">${fmtMoney(cartSubtotal)}</span></div>
+                <div class="flex justify-between text-base font-extrabold text-amber-300 pt-1 border-t border-slate-700">
+                  <span>ডিসকাউন্ট বাদে প্রদেয় / Net Payable:</span><span id="pos-net-display">${fmtMoney(cartSubtotal)}</span>
+                </div>
+              </div>
+
+              <div class="text-xs">
+                <label class="block font-bold text-slate-600 mb-1">ডিসকাউন্ট / Special Discount (৳)</label>
+                <input id="pos-discount" type="number" value="0" min="0" oninput="recalcPosPayment()" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold text-rose-600" />
+              </div>
+
+              <div class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-1.5 text-xs">
+                <label class="block font-extrabold text-emerald-950">নগদ জমা (Cash Paid ৳)</label>
+                <input id="pay-cash-amt" type="number" value="${cartSubtotal}" min="0" oninput="recalcPosPayment()" placeholder="নগদ টাকার পরিমাণ লিখুন" class="w-full bg-white border-2 border-emerald-500 rounded-xl px-3 py-2 text-sm font-extrabold text-emerald-950" />
+              </div>
+
+              <div class="p-3 rounded-2xl bg-pink-50/70 border border-pink-200 space-y-2 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-pink-950">মোবাইল ব্যাংকিং (বিকাশ / নগদ / রকেট)</span>
+                  <select id="pay-mfs-provider" class="bg-white border border-pink-300 rounded-lg px-2 py-1 font-bold text-pink-900">
+                    <option value="bKash">bKash (বিকাশ)</option>
+                    <option value="Nagad">Nagad (নগদ)</option>
+                    <option value="Rocket">Rocket (রকেট)</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <input id="pay-mfs-amt" type="number" value="0" min="0" oninput="recalcPosPayment()" placeholder="টাকা (৳)" class="bg-white border border-pink-300 rounded-xl px-2.5 py-2 font-extrabold text-pink-950" />
+                  <input id="pay-mfs-sender" type="text" placeholder="সেন্ডার নম্বর *" class="bg-white border border-pink-300 rounded-xl px-2.5 py-2 font-semibold" />
+                  <input id="pay-mfs-trx" type="text" placeholder="TrxID নম্বর *" class="bg-white border border-pink-300 rounded-xl px-2.5 py-2 font-mono uppercase font-bold" />
+                </div>
+              </div>
+
+              <div class="p-3 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-2 text-xs">
+                <div class="font-extrabold text-sky-950">ব্যাংক ট্রান্সফার / চেক পেমেন্ট (Bank / Cheque)</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <input id="pay-bank-amt" type="number" value="0" min="0" oninput="recalcPosPayment()" placeholder="ব্যাংক জমা টাকা (৳)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-extrabold text-sky-950" />
+                  <input id="pay-bank-name" type="text" placeholder="ব্যাংকের নাম (যেমন: Islami Bank)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-semibold" />
+                  <input id="pay-bank-acc" type="text" placeholder="অ্যাকাউন্ট / ব্রাঞ্চ নং" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-mono" />
+                  <input id="pay-cheque-no" type="text" placeholder="চেক নং ও তারিখ (যদি থাকে)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-2 font-mono uppercase" />
+                </div>
+              </div>
+
+              <div id="pay-verification-box" class="p-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50 text-xs space-y-1">
+                <div class="flex justify-between font-bold text-slate-800">
+                  <span>মোট জমাকৃত টাকা (নগদ + মোবাইল + ব্যাংক):</span>
+                  <span id="pay-total-collected" class="font-extrabold text-emerald-800">${fmtMoney(cartSubtotal)}</span>
+                </div>
+                <div id="pay-status-banner" class="font-extrabold text-emerald-900 pt-1">
+                  ✅ টোটাল পেমেন্ট মিলেছে — অবশিষ্ট বাকি: ৳ ০
+                </div>
+              </div>
+
+              <div id="pos-inst-box" class="hidden p-3.5 rounded-2xl bg-rose-50 border-2 border-rose-300 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-rose-950">অবশিষ্ট বাকি ও কিস্তি শিডিউল</span>
+                  <span id="pos-principal-due-badge" class="px-2 py-0.5 rounded bg-rose-600 text-white font-bold">মূল বাকি: ৳ ০</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-700">চার্জ হার (%/মাস)</label>
+                    <input id="pos-comm-rate" type="number" value="1.5" step="0.1" oninput="recalcPosPayment()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-700">কিস্তি (মাস)</label>
+                    <input id="pos-comm-months" type="number" value="10" min="1" oninput="recalcPosPayment()" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-700">মাসের কিস্তি তারিখ</label>
+                    <input id="pos-inst-day" type="number" min="1" max="31" value="10" placeholder="১০" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-700">পরবর্তী তারিখ</label>
+                    <input id="pos-next-due" type="date" value="${new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]}" class="w-full bg-white border border-slate-300 rounded-lg px-2 py-1.5 font-bold" />
+                  </div>
+                </div>
+                <div id="pos-emi-preview" class="p-2.5 rounded-xl bg-white border border-rose-200 font-extrabold text-rose-900 leading-relaxed">
+                  মোট প্রদেয় বকেয়া: ৳ ০ | মাসিক কিস্তি: ৳ ০
+                </div>
+              </div>
+
+              <button onclick="completePosCheckout()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-bold text-sm shadow-lg shadow-blue-700/25 transition flex items-center justify-center gap-2">
+                <i data-lucide="printer" class="w-4 h-4"></i> বিল পাঞ্চ করুন ও ম্যামো প্রিন্ট করুন
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -1671,7 +1769,7 @@
     }
 
     // =========================================================================
-    // 10. DESPATCH, DUES, TI, USED BIKE, STOCK & REPORTS
+    // 10. DESPATCH, DUES, TI, USED BIKE, STOCK, MANAGER PORTAL & REPORTS
     // =========================================================================
     function renderDespatchPOS() {
       const despHeads = REVENUE_HEADS.filter(h => h.dept === 'despatch');
@@ -2316,25 +2414,78 @@
       toast(`${tiNo} চালান গ্রহণ সম্পন্ন এবং স্টকে যোগ হয়েছে!`);
     }
 
+    // =========================================================================
+    // USED / RECONDITION BIKE PURCHASE (WITH FULL SELLER DETAILS & DUAL A4 PRINT)
+    // =========================================================================
     function renderUsedBikePurchaseSection() {
+      const history = (db.usedBikePurchases || []).filter(u => u.showroom === session.showroomId);
       return `
-        <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
-          <div class="pb-3 border-b border-slate-100">
-            <h2 class="text-lg font-bold text-slate-900">পুরাতন / রিকন্ডিশন / এক্সচেঞ্জ বাইক ক্রয়</h2>
-            <p class="text-xs text-slate-500">কাস্টমারের কাছ থেকে পুরাতন বাইক কিনলে গাড়ির নম্বর ও ট্যাক্স টোকেনের মেয়াদসহ স্টকে যুক্ত হবে</p>
+        <div class="space-y-6">
+          <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+            <div class="pb-3 border-b border-slate-100">
+              <h2 class="text-lg font-bold text-slate-900">পুরাতন / রিকন্ডিশন / এক্সচেঞ্জ বাইক ক্রয়</h2>
+              <p class="text-xs text-slate-500">বাইকের তথ্য ও বিক্রেতার পূর্ণ তথ্য (বাংলা/ইংরেজি নাম, পিতা/স্বামী, ফোন, NID, ঠিকানা, পেমেন্ট) সহ স্টকে যুক্ত ও ১ পেজে ২ কপি রিসিট প্রিন্ট</p>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3 text-xs">
+              <div class="font-extrabold text-blue-950">১. বাইকের তথ্য</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input id="ub-model" placeholder="বাইকের মডেল নাম / Bike Model *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
+                <input id="ub-brand" placeholder="ব্র্যান্ড (TVS / SUZUKI / Other)" class="bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                <input id="ub-color" placeholder="কালার / Color" class="bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                <input id="ub-chassis" placeholder="চেসিস নম্বর / Chassis No *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono uppercase" />
+                <input id="ub-engine" placeholder="ইঞ্জিন নম্বর / Engine No *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono uppercase" />
+                <input id="ub-reg" placeholder="গাড়ির রেজিস্ট্রেশন নম্বর / Reg No *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+                <div><label class="block text-[11px] font-bold text-slate-600 mb-1">ট্যাক্স টোকেন মেয়াদ শেষের তারিখ *</label><input id="ub-tax-exp" type="date" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2" /></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="block text-[11px] font-bold text-slate-600 mb-1">ক্রয় মূল্য (৳) *</label><input id="ub-cost" type="number" placeholder="85000" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold" /></div>
+                  <div><label class="block text-[11px] font-bold text-slate-600 mb-1">বিক্রয় মূল্য (৳) *</label><input id="ub-sell" type="number" placeholder="98000" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+              <div class="font-extrabold text-slate-900">২. বিক্রেতার পূর্ণ তথ্য (Seller Details)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input id="ub-seller-name-bn" placeholder="বিক্রেতার নাম (বাংলায়) *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
+                <input id="ub-seller-name-en" placeholder="Seller Name (English)" class="bg-white border border-blue-200 rounded-xl px-3 py-2 font-semibold" />
+                <input id="ub-seller-fh-bn" placeholder="পিতা / স্বামীর নাম (বাংলায়)" class="bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                <input id="ub-seller-fh-en" placeholder="Father / Husband Name (English)" class="bg-white border border-blue-200 rounded-xl px-3 py-2" />
+                <input id="ub-seller-phone" placeholder="বিক্রেতার মোবাইল নম্বর *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
+                <input id="ub-seller-nid" placeholder="বিক্রেতার NID নম্বর *" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono font-bold" />
+                <input id="ub-seller-addr-bn" placeholder="ঠিকানা (বাংলায়)" class="bg-white border border-slate-300 rounded-xl px-3 py-2" />
+                <input id="ub-seller-addr-en" placeholder="Address (English)" class="bg-white border border-blue-200 rounded-xl px-3 py-2" />
+                <select id="ub-pay-method" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-bold">
+                  <option value="Cash">নগদ / Cash</option>
+                  <option value="bKash/Nagad">মোবাইল ব্যাংকিং (bKash/Nagad)</option>
+                  <option value="Bank/Cheque">ব্যাংক / চেক (Bank/Cheque)</option>
+                </select>
+                <input id="ub-pay-ref" placeholder="পেমেন্ট রেফারেন্স / চেক / TrxID (ঐচ্ছিক)" class="bg-white border border-slate-300 rounded-xl px-3 py-2 font-mono" />
+              </div>
+            </div>
+
+            <button onclick="submitUsedBikePurchase()" class="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow">+ রিকন্ডিশন বাইক স্টকে যুক্ত করুন ও রিসিট প্রিন্ট করুন</button>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <input id="ub-model" placeholder="বাইকের মডেল নাম / Bike Model *" class="border border-slate-300 rounded-xl px-3 py-2 font-semibold" />
-            <input id="ub-brand" placeholder="ব্র্যান্ড (TVS / SUZUKI / Other)" class="border border-slate-300 rounded-xl px-3 py-2" />
-            <input id="ub-color" placeholder="কালার / Color" class="border border-slate-300 rounded-xl px-3 py-2" />
-            <input id="ub-chassis" placeholder="চেসিস নম্বর / Chassis No *" class="border border-slate-300 rounded-xl px-3 py-2 font-mono uppercase" />
-            <input id="ub-engine" placeholder="ইঞ্জিন নম্বর / Engine No *" class="border border-slate-300 rounded-xl px-3 py-2 font-mono uppercase" />
-            <input id="ub-reg" placeholder="গাড়ির রেজিস্ট্রেশন নম্বর / Reg No *" class="border border-slate-300 rounded-xl px-3 py-2 font-bold" />
-            <div><label class="block text-[11px] font-bold text-slate-600 mb-1">ট্যাক্স টোকেন মেয়াদ শেষের তারিখ *</label><input id="ub-tax-exp" type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2" /></div>
-            <div><label class="block text-[11px] font-bold text-slate-600 mb-1">ক্রয় মূল্য (৳) *</label><input id="ub-cost" type="number" placeholder="85000" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" /></div>
-            <div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 mb-1">নির্ধারিত বিক্রয় মূল্য (৳) *</label><input id="ub-sell" type="number" placeholder="98000" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold" /></div>
+
+          <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <h3 class="text-base font-bold text-slate-900">ক্রয়কৃত পুরাতন/রিকন্ডিশন বাইকের তালিকা (${toBn(history.length)} টি)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead><tr class="bg-slate-100 border-b"><th class="p-2.5">রিসিট / তারিখ</th><th class="p-2.5">বাইক ও চেসিস</th><th class="p-2.5">বিক্রেতা ও NID</th><th class="p-2.5 text-right">ক্রয় মূল্য</th><th class="p-2.5 text-center">রিসিট</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${history.length === 0 ? `<tr><td colspan="5" class="p-4 text-center text-slate-400">কোনো রেকর্ড নেই</td></tr>` : history.map(u => `
+                    <tr>
+                      <td class="p-2.5 font-mono font-bold">${escHtml(u.receiptNo)}<div class="text-[10px] text-slate-500">${toBn(u.date)}</div></td>
+                      <td class="p-2.5 font-semibold">${escHtml(u.model)}<div class="font-mono text-[10px] text-slate-500">${escHtml(u.chassis)} • Reg: ${escHtml(u.regNo)}</div></td>
+                      <td class="p-2.5">${escHtml([u.sellerNameBn, u.sellerNameEn].filter(Boolean).join(' / '))}<div class="text-[10px] text-slate-500">${escHtml(u.sellerPhone)} • NID: ${escHtml(u.sellerNid)}</div></td>
+                      <td class="p-2.5 text-right font-extrabold text-emerald-700">${fmtMoney(u.costPrice)}</td>
+                      <td class="p-2.5 text-center"><button onclick="printUsedBikePurchaseReceipt('${escJs(u.receiptNo)}')" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">২ কপি প্রিন্ট</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <button onclick="submitUsedBikePurchase()" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">+ রিকন্ডিশন বাইক স্টকে যুক্ত করুন</button>
         </div>
       `;
     }
@@ -2349,86 +2500,262 @@
       const taxExpiry = document.getElementById('ub-tax-exp').value;
       const costPrice = Number(document.getElementById('ub-cost').value) || 0;
       const sellPrice = Number(document.getElementById('ub-sell').value) || 0;
+
+      const sellerNameBn = (document.getElementById('ub-seller-name-bn').value || '').trim();
+      const sellerNameEn = (document.getElementById('ub-seller-name-en').value || '').trim();
+      const sellerFhBn = (document.getElementById('ub-seller-fh-bn').value || '').trim();
+      const sellerFhEn = (document.getElementById('ub-seller-fh-en').value || '').trim();
+      const sellerPhone = (document.getElementById('ub-seller-phone').value || '').trim();
+      const sellerNid = (document.getElementById('ub-seller-nid').value || '').trim();
+      const sellerAddrBn = (document.getElementById('ub-seller-addr-bn').value || '').trim();
+      const sellerAddrEn = (document.getElementById('ub-seller-addr-en').value || '').trim();
+      const payMethod = document.getElementById('ub-pay-method').value || 'Cash';
+      const payRef = (document.getElementById('ub-pay-ref').value || '').trim();
+
       if (!name || !chassis || !regNo || costPrice <= 0 || sellPrice <= 0) return toast('মডেল, চেসিস, গাড়ির নম্বর এবং ক্রয়-বিক্রয় মূল্য দিন!', 'error');
+      if ((!sellerNameBn && !sellerNameEn) || !sellerPhone || !sellerNid) return toast('বিক্রেতার নাম, মোবাইল ও NID নম্বর বাধ্যতামূলক!', 'error');
 
       db.stock.push({ id: `STK-USED-${Date.now()}`, showroom: session.showroomId, code: 'USED-BIKE', brand, category: 'Bike', cc: '', name: `[Used] ${name}`, color, chassis, engine, regNo, taxExpiry, qty: 1, costPrice, sellPrice, isUsed: true });
+
+      const receiptNo = `UBP-${Date.now().toString().slice(-6)}`;
+      const record = {
+        receiptNo, date: TODAY, showroom: session.showroomId,
+        model: name, brand, color, chassis, engine, regNo, taxExpiry, costPrice, sellPrice,
+        sellerNameBn, sellerNameEn, sellerFhBn, sellerFhEn, sellerPhone, sellerNid, sellerAddrBn, sellerAddrEn,
+        payMethod, payRef
+      };
+      db.usedBikePurchases = db.usedBikePurchases || [];
+      db.usedBikePurchases.unshift(record);
+
       saveDB();
-      session.activeTab = 'dept-stock';
-      savePersistentSession();
       renderApp();
       toast('রিকন্ডিশন বাইক সফলভাবে স্টকে যুক্ত হয়েছে!');
+      printUsedBikePurchaseReceipt(receiptNo);
     }
 
-    function renderDepartmentStockSection() {
-      const allowedCats = session.department === 'sales' ? ['Bike', 'Merchandiser'] : ['Parts'];
-      const items = db.stock.filter(s => s.showroom === session.showroomId && allowedCats.includes(s.category) && s.qty > 0);
+    function buildUsedBikeReceiptHalfHtml(sr, u, copyLabel, fallback) {
+      const sellerName = [u.sellerNameBn, u.sellerNameEn].filter(Boolean).join(' / ');
+      const sellerFh = [u.sellerFhBn, u.sellerFhEn].filter(Boolean).join(' / ');
+      const sellerAddr = [u.sellerAddrBn, u.sellerAddrEn].filter(Boolean).join(' / ');
       return `
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
-          <h2 class="text-lg font-bold text-slate-900">${DEPT_META[session.department].short} ডিপার্টমেন্ট — বর্তমান স্টক</h2>
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left border-collapse">
-              <thead><tr class="bg-slate-100 border-b border-slate-200"><th class="p-2.5">ক্যাটাগরি ও ব্র্যান্ড</th><th class="p-2.5">মডেল / পণ্যের নাম</th><th class="p-2.5">চেসিস / ইঞ্জিন / রেজিঃ</th><th class="p-2.5 text-center">স্টক</th><th class="p-2.5 text-right">নির্ধারিত বিক্রয় দর (৳)</th></tr></thead>
-              <tbody class="divide-y divide-slate-100">
-                ${items.length === 0 ? `<tr><td colspan="5" class="p-5 text-center text-slate-400">স্টক খালি</td></tr>` : items.map(s => `
-                  <tr>
-                    <td class="p-2.5 font-bold">${escHtml(s.category)} (${escHtml(s.brand)})</td>
-                    <td class="p-2.5 font-semibold">${escHtml(s.name)} <span class="text-slate-500">${escHtml(s.color)}</span></td>
-                    <td class="p-2.5 font-mono text-[11px]">${s.chassis ? `Chassis: ${escHtml(s.chassis)}<br>Engine: ${escHtml(s.engine)}` : '-'}${s.regNo ? `<br><span class="text-blue-700 font-bold">Reg: ${escHtml(s.regNo)} (Tax Exp: ${toBn(s.taxExpiry || '-')})</span>` : ''}</td>
-                    <td class="p-2.5 text-center font-extrabold">${toBn(s.qty)}</td>
-                    <td class="p-2.5 text-right font-bold">${fmtMoney(s.sellPrice)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+        <div class="compact-half-copy border-2 border-slate-900 rounded-xl p-3.5 bg-white">
+          <div class="flex items-start justify-between border-b-2 border-slate-900 pb-2">
+            <div class="flex items-center gap-2.5">
+              <img src="${escHtml(sr.logo)}" onerror="this.onerror=null;this.src='${fallback}'" class="w-11 h-11 rounded-lg object-cover border border-slate-300" />
+              <div>
+                <div class="text-base font-extrabold text-slate-950 leading-tight">${escHtml(sr.name)} <span class="text-xs font-bold text-slate-600">(${escHtml(sr.enName || '')})</span></div>
+                <div class="text-[10px] text-slate-700 font-semibold">${escHtml(sr.address)} • মোবা: ${escHtml(sr.phone)}</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold">${escHtml(copyLabel)}</span>
+              <div class="text-xs font-extrabold mt-1">ক্রয় রিসিট: ${escHtml(u.receiptNo)}</div>
+              <div class="text-[10px] font-bold">তারিখ: ${toBn(u.date)}</div>
+            </div>
           </div>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] py-2 border-b border-slate-300">
+            <div><b>বিক্রেতা:</b> ${escHtml(sellerName)}</div>
+            <div><b>মোবাইল / NID:</b> ${escHtml(u.sellerPhone)} / ${escHtml(u.sellerNid)}</div>
+            <div><b>পিতা/স্বামী:</b> ${escHtml(sellerFh || '-')}</div>
+            <div><b>ঠিকানা:</b> ${escHtml(sellerAddr || '-')}</div>
+            <div class="col-span-2"><b>বাইক:</b> ${escHtml(u.model)} (${escHtml(u.brand)}, ${escHtml(u.color)}) | <b>Reg:</b> ${escHtml(u.regNo)} | <b>Tax Exp:</b> ${toBn(u.taxExpiry || '-')}</div>
+            <div class="col-span-2 font-mono text-[10px]"><b>Chassis:</b> ${escHtml(u.chassis)} | <b>Engine:</b> ${escHtml(u.engine || '-')}</div>
+          </div>
+          <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-emerald-50 border border-emerald-300 text-xs">
+            <div><b>পেমেন্ট মাধ্যম:</b> ${escHtml(u.payMethod)} ${u.payRef ? `(${escHtml(u.payRef)})` : ''}</div>
+            <div class="text-sm font-extrabold text-emerald-950">ক্রয় মূল্য: ${fmtMoney(u.costPrice)}</div>
+          </div>
+          <div class="pt-6 grid grid-cols-2 gap-12 text-center text-[10px] font-extrabold text-slate-900"><div class="border-t border-slate-900 pt-1">বিক্রেতার স্বাক্ষর</div><div class="border-t border-slate-900 pt-1">গ্রহীতা / অনুমোদিত স্বাক্ষর</div></div>
         </div>
       `;
     }
 
+    function printUsedBikePurchaseReceipt(receiptNo) {
+      const u = (db.usedBikePurchases || []).find(x => x.receiptNo === receiptNo);
+      if (!u) return;
+      const sr = db.showrooms.find(s => s.id === u.showroom) || db.showrooms[0];
+      const fallback = getVibrantLogoDataUri(sr.fallbackCode || sr.id.slice(0,2), sr.colorHex, sr.accentHex || '#1d4ed8', sr.brandTag || sr.id);
+      document.getElementById('print-area').innerHTML = `
+        <div class="a4-dual-compact">
+          ${buildUsedBikeReceiptHalfHtml(sr, u, 'অফিস কপি / OFFICE COPY', fallback)}
+          <div class="border-t border-dashed border-slate-400 my-1"></div>
+          ${buildUsedBikeReceiptHalfHtml(sr, u, 'বিক্রেতা কপি / SELLER COPY', fallback)}
+        </div>
+      `;
+      window.print();
+    }
+
+    // =========================================================================
+    // SEPARATED DEPARTMENT STOCK TABLES + MULTI-SHEET .XLSX EXPORT
+    // =========================================================================
+    function renderDepartmentStockSection() {
+      const srId = session.showroomId;
+      const isManager = session.role === 'manager';
+      const showBike = isManager || session.department === 'sales';
+      const showMerch = isManager || session.department === 'sales';
+      const showParts = isManager || session.department === 'parts';
+
+      const bikeItems = db.stock.filter(s => s.showroom === srId && s.category === 'Bike' && s.qty > 0);
+      const merchItems = db.stock.filter(s => s.showroom === srId && s.category === 'Merchandiser' && s.qty > 0);
+      const partsItems = db.stock.filter(s => s.showroom === srId && s.category === 'Parts' && s.qty > 0);
+
+      const renderTableCard = (title, items, badgeCls) => {
+        const totalQty = items.reduce((s, x) => s + Number(x.qty || 0), 0);
+        const totalCost = items.reduce((s, x) => s + (Number(x.costPrice || 0) * Number(x.qty || 0)), 0);
+        const totalSell = items.reduce((s, x) => s + (Number(x.sellPrice || 0) * Number(x.qty || 0)), 0);
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-base font-bold text-slate-900">${title} <span class="ml-1 px-2.5 py-0.5 rounded-full text-xs ${badgeCls}">${toBn(totalQty)} পিস</span></h3>
+              <div class="text-xs font-bold text-slate-600">ক্রয় ভ্যালু: <span class="text-slate-900">${fmtMoney(totalCost)}</span> • বিক্রয় ভ্যালু: <span class="text-emerald-700">${fmtMoney(totalSell)}</span></div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead><tr class="bg-slate-100 border-b border-slate-200"><th class="p-2.5">ব্র্যান্ড</th><th class="p-2.5">মডেল / পণ্যের নাম</th><th class="p-2.5">চেসিস / ইঞ্জিন / রেজিঃ</th><th class="p-2.5 text-center">স্টক</th><th class="p-2.5 text-right">বিক্রয় দর (৳)</th><th class="p-2.5 text-right">মোট মূল্য (৳)</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${items.length === 0 ? `<tr><td colspan="6" class="p-4 text-center text-slate-400">স্টক খালি</td></tr>` : items.map(s => `
+                    <tr>
+                      <td class="p-2.5 font-bold">${escHtml(s.brand)}</td>
+                      <td class="p-2.5 font-semibold">${escHtml(s.name)} <span class="text-slate-500">${escHtml(s.color || '')}</span></td>
+                      <td class="p-2.5 font-mono text-[11px]">${s.chassis ? `Chassis: ${escHtml(s.chassis)}<br>Engine: ${escHtml(s.engine)}` : '-'}${s.regNo ? `<br><span class="text-blue-700 font-bold">Reg: ${escHtml(s.regNo)}</span>` : ''}</td>
+                      <td class="p-2.5 text-center font-extrabold">${toBn(s.qty)}</td>
+                      <td class="p-2.5 text-right font-bold">${fmtMoney(s.sellPrice)}</td>
+                      <td class="p-2.5 text-right font-extrabold text-emerald-700">${fmtMoney(s.sellPrice * s.qty)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot><tr class="bg-slate-50 font-extrabold border-t-2 border-slate-300"><td colspan="3" class="p-2.5 text-right">টেবিল মোট:</td><td class="p-2.5 text-center">${toBn(totalQty)}</td><td class="p-2.5 text-right">${fmtMoney(totalCost)} (DP)</td><td class="p-2.5 text-right text-emerald-800">${fmtMoney(totalSell)}</td></tr></tfoot>
+              </table>
+            </div>
+          </div>
+        `;
+      };
+
+      return `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 p-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">${escHtml(srId)} — পৃথক ডিপার্টমেন্ট স্টক তালিকা</h2>
+              <p class="text-xs text-slate-500">বাইক, মার্চেন্ডাইজার/গিফট ও পার্টস আলাদা টেবিল ও মাল্টি-শীট Excel এক্সপোর্ট</p>
+            </div>
+            <button onclick="exportDepartmentStockMultiSheetExcel('${escJs(srId)}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Multi-Sheet Stock Excel (.xlsx)
+            </button>
+          </div>
+          ${showBike ? renderTableCard('১. বাইক স্টক (Bike Stock)', bikeItems, 'bg-blue-100 text-blue-800') : ''}
+          ${showMerch ? renderTableCard('২. মার্চেন্ডাইজার ও গিফট স্টক (Merchandiser / Gift)', merchItems, 'bg-amber-100 text-amber-900') : ''}
+          ${showParts ? renderTableCard('৩. পার্টস স্টক (Parts Stock)', partsItems, 'bg-orange-100 text-orange-800') : ''}
+        </div>
+      `;
+    }
+
+    function exportDepartmentStockMultiSheetExcel(srId) {
+      if (!window.XLSX) return toast('XLSX লাইব্রেরি লোড হয়নি!', 'error');
+      const mapRows = (cat) => (db.stock || [])
+        .filter(s => s.showroom === srId && s.category === cat && s.qty > 0)
+        .map(s => ({ Code: s.code, Brand: s.brand, Name: s.name, Color: s.color || '', Chassis: s.chassis || '', Engine: s.engine || '', RegNo: s.regNo || '', Qty: s.qty, CostPrice: s.costPrice, SellPrice: s.sellPrice, TotalSellValue: s.sellPrice * s.qty }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mapRows('Bike')), 'Bikes');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mapRows('Merchandiser')), 'Merchandiser_Gift');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(mapRows('Parts')), 'Parts');
+      XLSX.writeFile(wb, `Bacchu_Group_Stock_${srId}_${TODAY}.xlsx`);
+    }
+
+    // =========================================================================
+    // DEPARTMENT REPORTS (NO EXPENSE ENTRY ON SALES; BM-01 IN ACCOUNTS PORTAL)
+    // =========================================================================
     function renderSeparateDepartmentReportTab() {
       const isDespatch = session.role === 'despatch';
       const srScope = isDespatch ? 'ALL' : session.showroomId;
       const deptScope = isDespatch ? 'despatch' : session.department;
       const memos = db.invoices.filter(i => (srScope === 'ALL' || i.showroom === srScope) && i.dept === deptScope);
-      const exps = db.expenses.filter(e => (srScope === 'ALL' || e.showroom === srScope) && e.dept === deptScope);
       const todayMemos = memos.filter(m => m.date === TODAY);
       const monthMemos = memos.filter(m => m.date.startsWith(CURRENT_MONTH));
-      const todayExp = exps.filter(e => e.date === TODAY);
 
       return `
         <div class="space-y-5">
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200"><div class="text-xs font-bold text-blue-900">আজকের মোট বিল / সেল</div><div class="text-xl font-extrabold text-blue-950 mt-1">${fmtMoney(todayMemos.reduce((s, m) => s + Number(m.netTotal || 0), 0))}</div><div class="text-[11px] text-blue-700">${toBn(todayMemos.length)} টি ম্যামো</div></div>
             <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-xs font-bold text-emerald-900">আজকের কালেকশন (জমা)</div><div class="text-xl font-extrabold text-emerald-950 mt-1">${fmtMoney(todayMemos.reduce((s, m) => s + Number(m.paid || 0), 0))}</div><div class="text-[11px] text-emerald-700">নগদ / মোবাইল / ব্যাংক</div></div>
-            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200"><div class="text-xs font-bold text-rose-900">আজকের ডিপার্টমেন্ট ব্যয়</div><div class="text-xl font-extrabold text-rose-950 mt-1">${fmtMoney(todayExp.reduce((s, e) => s + Number(e.amount || 0), 0))}</div><div class="text-[11px] text-rose-700">${toBn(todayExp.length)} টি খরচ</div></div>
             <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-xs font-bold text-amber-900">চলতি মাসের মোট সেল</div><div class="text-xl font-extrabold text-amber-950 mt-1">${fmtMoney(monthMemos.reduce((s, m) => s + Number(m.netTotal || 0), 0))}</div><div class="text-[11px] text-amber-700">মাস: ${toBn(CURRENT_MONTH)}</div></div>
           </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            ${!isDespatch ? `
-              <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3 h-fit">
-                <h3 class="text-base font-bold text-slate-900">ডিপার্টমেন্ট ব্যয় / খরচ এন্ট্রি</h3>
-                <input id="dept-exp-title" type="text" placeholder="খরচের বিবরণ *" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
-                <input id="dept-exp-amt" type="number" placeholder="টাকার পরিমাণ (৳) *" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
-                <button onclick="addDepartmentExpense()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">+ ব্যয় যুক্ত করুন</button>
-              </div>
-            ` : ''}
-            <div class="${isDespatch ? 'lg:col-span-12' : 'lg:col-span-8'} bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-base font-bold text-slate-900">পাঞ্চকৃত ম্যামো ও রিসিট তালিকা</h3>
-              <div class="space-y-2">
-                ${memos.length === 0 ? `<div class="text-center py-6 text-xs text-slate-400">কোনো ম্যামো পাওয়া যায়নি</div>` : memos.map(m => `
-                  <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
-                    <div>
-                      <div class="font-bold">${escHtml(m.memoNo)} • ${toBn(m.date)} (${escHtml(m.showroom)})</div>
-                      <div class="font-semibold text-slate-800">${escHtml(formatBilingualName(m))} (${escHtml(m.custPhone)})</div>
-                      <div class="text-slate-500">${m.items.map(x => escHtml(x.name)).join(', ')}</div>
-                    </div>
-                    <div class="text-right">
-                      <div class="font-extrabold text-sm">${fmtMoney(m.netTotal)}</div>
-                      <button onclick="openInvoicePrintModal('${escJs(m.memoNo)}')" class="mt-1 px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">ম্যামো প্রিন্ট</button>
-                    </div>
+              <span class="text-xs text-slate-500">BM-01 ব্যয় একাউন্টস পোর্টালে ও অন্যান্য শোরুমের ব্যয় ম্যানেজার পোর্টালে পরিচালিত হয়</span>
+            </div>
+            <div class="space-y-2">
+              ${memos.length === 0 ? `<div class="text-center py-6 text-xs text-slate-400">কোনো ম্যামো পাওয়া যায়নি</div>` : memos.map(m => `
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between text-xs">
+                  <div>
+                    <div class="font-bold">${escHtml(m.memoNo)} • ${toBn(m.date)} (${escHtml(m.showroom)})</div>
+                    <div class="font-semibold text-slate-800">${escHtml(formatBilingualName(m))} (${escHtml(m.custPhone)})</div>
+                    <div class="text-slate-500">${m.items.map(x => escHtml(x.name)).join(', ')}</div>
                   </div>
-                `).join('')}
+                  <div class="text-right">
+                    <div class="font-extrabold text-sm">${fmtMoney(m.netTotal)}</div>
+                    <button onclick="openInvoicePrintModal('${escJs(m.memoNo)}')" class="mt-1 px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">ম্যামো প্রিন্ট</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // DEDICATED MANAGER PORTAL (NON-BM-01 SHOWROOMS: EXPENSE ENTRY, DELETE, EXCEL)
+    // =========================================================================
+    function renderManagerPortalSection() {
+      const srId = session.showroomId;
+      const sr = db.showrooms.find(s => s.id === srId);
+      const exps = (db.expenses || []).filter(e => e.showroom === srId);
+      const todayExp = exps.filter(e => e.date === TODAY).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const monthExp = exps.filter(e => e.date.startsWith(CURRENT_MONTH)).reduce((s, e) => s + Number(e.amount || 0), 0);
+
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200"><div class="text-xs font-bold text-blue-900">শোরুম</div><div class="text-lg font-extrabold text-blue-950 mt-1">${escHtml(sr ? sr.name : srId)}</div></div>
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200"><div class="text-xs font-bold text-rose-900">আজকের ব্যয়</div><div class="text-xl font-extrabold text-rose-950 mt-1">${fmtMoney(todayExp)}</div></div>
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-xs font-bold text-amber-900">চলতি মাসের মোট ব্যয়</div><div class="text-xl font-extrabold text-amber-950 mt-1">${fmtMoney(monthExp)}</div></div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3 h-fit">
+              <h3 class="text-base font-bold text-slate-900">নতুন ব্যয় এন্ট্রি (${escHtml(srId)})</h3>
+              <select id="mgr-exp-dept" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold bg-slate-50">
+                <option value="sales">সেলস ডিপার্টমেন্ট</option>
+                <option value="service">সার্ভিস ডিপার্টমেন্ট</option>
+                <option value="parts">পার্টস ডিপার্টমেন্ট</option>
+              </select>
+              <input id="mgr-exp-title" type="text" placeholder="খরচের বিবরণ *" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+              <input id="mgr-exp-amt" type="number" placeholder="টাকার পরিমাণ (৳) *" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold" />
+              <button onclick="addManagerExpense()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">+ ব্যয় যুক্ত করুন</button>
+            </div>
+
+            <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-bold text-slate-900">ব্যয়ের তালিকা (${toBn(exps.length)} টি)</h3>
+                <button onclick="exportManagerExpensesExcel('${escJs(srId)}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Excel ডাউনলোড</button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead><tr class="bg-slate-100 border-b"><th class="p-2.5">তারিখ</th><th class="p-2.5">ডিপার্টমেন্ট</th><th class="p-2.5">বিবরণ</th><th class="p-2.5 text-right">টাকা (৳)</th><th class="p-2.5 text-center">অ্যাকশন</th></tr></thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${exps.length === 0 ? `<tr><td colspan="5" class="p-5 text-center text-slate-400">কোনো ব্যয় নেই</td></tr>` : exps.map(e => `
+                      <tr>
+                        <td class="p-2.5 font-mono">${toBn(e.date)}</td>
+                        <td class="p-2.5 font-bold">${DEPT_META[e.dept]?.short || escHtml(e.dept)}</td>
+                        <td class="p-2.5 font-semibold">${escHtml(e.title)}</td>
+                        <td class="p-2.5 text-right font-extrabold text-rose-700">${fmtMoney(e.amount)}</td>
+                        <td class="p-2.5 text-center"><button onclick="deleteManagerExpense('${escJs(e.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">ডিলেট</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -2436,14 +2763,33 @@
       `;
     }
 
-    function addDepartmentExpense() {
-      const title = (document.getElementById('dept-exp-title')?.value || '').trim();
-      const amount = Number(document.getElementById('dept-exp-amt')?.value) || 0;
+    function addManagerExpense() {
+      const dept = document.getElementById('mgr-exp-dept')?.value || 'sales';
+      const title = (document.getElementById('mgr-exp-title')?.value || '').trim();
+      const amount = Number(document.getElementById('mgr-exp-amt')?.value) || 0;
       if (!title || amount <= 0) return toast('খরচের বিবরণ ও পরিমাণ দিন!', 'error');
-      db.expenses.unshift({ id: `EXP-${Date.now()}`, date: TODAY, showroom: session.showroomId, dept: session.department, title, amount });
+      db.expenses.unshift({ id: `EXP-MGR-${Date.now()}`, date: TODAY, showroom: session.showroomId, dept, title, amount });
       saveDB();
       renderApp();
-      toast('খরচ সফলভাবে যুক্ত হয়েছে!');
+      toast('ম্যানেজার ব্যয় এন্ট্রি সেভ হয়েছে!');
+    }
+
+    function deleteManagerExpense(expId) {
+      const idx = (db.expenses || []).findIndex(e => e.id === expId && e.showroom === session.showroomId);
+      if (idx === -1) return;
+      db.expenses.splice(idx, 1);
+      saveDB();
+      renderApp();
+      toast('ব্যয় এন্ট্রি মুছে ফেলা হয়েছে।');
+    }
+
+    function exportManagerExpensesExcel(srId) {
+      if (!window.XLSX) return toast('XLSX লাইব্রেরি লোড হয়নি!', 'error');
+      const rows = (db.expenses || []).filter(e => e.showroom === srId).map(e => ({ Date: e.date, Showroom: e.showroom, Dept: e.dept, Title: e.title, Amount: e.amount }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Manager_Expenses');
+      XLSX.writeFile(wb, `Bacchu_Group_Expenses_${srId}_${TODAY}.xlsx`);
     }
 
     // =========================================================================
@@ -2732,7 +3078,9 @@
 
     function renderChassis360Section() {
       const q = (session.chassisQuery || '').trim().toLowerCase();
-      const matches = db.invoices.filter(inv => !q || inv.memoNo.toLowerCase().includes(q) || formatBilingualName(inv).toLowerCase().includes(q) || inv.custPhone.toLowerCase().includes(q) || inv.items.some(it => (it.chassis && it.chassis.toLowerCase().includes(q)) || (it.engine && it.engine.toLowerCase().includes(q))));
+      const isManager = session.role === 'manager';
+      const baseInvoices = isManager ? db.invoices.filter(inv => inv.showroom === session.showroomId) : db.invoices;
+      const matches = baseInvoices.filter(inv => !q || inv.memoNo.toLowerCase().includes(q) || formatBilingualName(inv).toLowerCase().includes(q) || inv.custPhone.toLowerCase().includes(q) || inv.items.some(it => (it.chassis && it.chassis.toLowerCase().includes(q)) || (it.engine && it.engine.toLowerCase().includes(q))));
       return `
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -2753,7 +3101,7 @@
                     <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold">${DEPT_META[inv.dept]?.short || inv.dept}</span><span class="font-bold">${escHtml(inv.memoNo)} • ${toBn(inv.date)} (${escHtml(inv.showroom)})</span></div>
                     <div class="font-bold text-sm mt-1">${escHtml(formatBilingualName(inv))} (${escHtml(inv.custPhone)})</div>
                     <div>${inv.items.map(it => `${escHtml(it.name)} ${it.chassis ? `[Chassis: ${escHtml(it.chassis)} | Engine: ${escHtml(it.engine)}]` : ''}`).join(', ')}</div>
-                    ${revHead ? `<div class="mt-1 text-[11px] font-bold text-amber-800">গোপন আয়ের খাত [${toBn(revHead.code)}]: ${escHtml(revHead.title)} (${fmtMoney(inv.internalRevenue)})</div>` : ''}
+                    ${(!isManager && revHead) ? `<div class="mt-1 text-[11px] font-bold text-amber-800">গোপন আয়ের খাত [${toBn(revHead.code)}]: ${escHtml(revHead.title)} (${fmtMoney(inv.internalRevenue)})</div>` : ''}
                   </div>
                   <div class="text-right"><div class="font-extrabold text-sm">${fmtMoney(inv.netTotal)}</div><button onclick="openInvoicePrintModal('${escJs(inv.memoNo)}')" class="mt-1 px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">ম্যামো দেখুন</button></div>
                 </div>
@@ -2766,7 +3114,8 @@
 
     function export360Excel() {
       const q = (session.chassisQuery || '').trim().toLowerCase();
-      const matches = db.invoices.filter(inv => !q || inv.memoNo.toLowerCase().includes(q) || formatBilingualName(inv).toLowerCase().includes(q) || inv.items.some(it => (it.chassis && it.chassis.toLowerCase().includes(q)) || (it.engine && it.engine.toLowerCase().includes(q))));
+      const baseInvoices = session.role === 'manager' ? db.invoices.filter(inv => inv.showroom === session.showroomId) : db.invoices;
+      const matches = baseInvoices.filter(inv => !q || inv.memoNo.toLowerCase().includes(q) || formatBilingualName(inv).toLowerCase().includes(q) || inv.items.some(it => (it.chassis && it.chassis.toLowerCase().includes(q)) || (it.engine && it.engine.toLowerCase().includes(q))));
       const data = matches.map(i => ({ 'ম্যামো নং': i.memoNo, 'তারিখ': i.date, 'শো-রুম': i.showroom, 'ডিপার্টমেন্ট': DEPT_META[i.dept]?.short || i.dept, 'ক্রেতা (বাংলা)': i.custNameBn || '', 'Customer (English)': i.custNameEn || '', 'মোবাইল': i.custPhone, 'বিবরণ': i.items.map(x => x.name).join(', '), 'চেসিস': i.items.map(x => x.chassis).filter(Boolean).join(', '), 'ইঞ্জিন': i.items.map(x => x.engine).filter(Boolean).join(', '), 'মোট বিল': i.netTotal, 'জমা': i.paid, 'বাকি': i.due }));
       const ws = XLSX.utils.json_to_sheet(data);
       const wb = XLSX.utils.book_new();
@@ -2791,6 +3140,7 @@
     }
 
     function renderAdminControlSection() {
+      ensureShowroomManagers();
       return `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
@@ -2824,14 +3174,19 @@
             </div>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
-            <h3 class="text-base font-bold text-slate-900">নতুন ম্যানেজমেন্ট / ডেসপাস / একাউন্টস অ্যাকাউন্ট তৈরি</h3>
+            <h3 class="text-base font-bold text-slate-900">নতুন ম্যানেজমেন্ট / ডেসপাস / একাউন্টস / ম্যানেজার অ্যাকাউন্ট</h3>
             <div class="grid grid-cols-2 gap-2.5 text-xs">
-              <select id="na-type" class="border border-slate-300 rounded-xl px-3 py-2 font-bold"><option value="owner">মালিক / ম্যানেজমেন্ট</option><option value="despatch">ডেসপাস</option><option value="accounts">একাউন্টস</option></select>
+              <select id="na-type" class="border border-slate-300 rounded-xl px-3 py-2 font-bold"><option value="owner">মালিক / ম্যানেজমেন্ট</option><option value="despatch">ডেসপাস</option><option value="accounts">একাউন্টস</option><option value="manager">শোরুম ম্যানেজার</option></select>
+              <select id="na-showroom" class="border border-slate-300 rounded-xl px-3 py-2 font-bold">${db.showrooms.map(s => `<option value="${escHtml(s.id)}">${escHtml(s.id)} — ${escHtml(s.name)}</option>`).join('')}</select>
               <input id="na-name" placeholder="ব্যবহারকারীর নাম" class="border border-slate-300 rounded-xl px-3 py-2" />
               <input id="na-id" placeholder="লগইন আইডি *" class="border border-slate-300 rounded-xl px-3 py-2 font-bold uppercase" />
-              <input id="na-pass" placeholder="পাসওয়ার্ড *" class="border border-slate-300 rounded-xl px-3 py-2 font-bold" />
+              <input id="na-pass" placeholder="পাসওয়ার্ড *" class="border border-slate-300 rounded-xl px-3 py-2 font-bold col-span-2" />
             </div>
             <button onclick="createStaffAccount()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ অ্যাকাউন্ট তৈরি করুন</button>
+            <div class="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+              <div class="font-bold text-slate-700">বর্তমান শোরুম ম্যানেজার অ্যাকাউন্টসমূহ:</div>
+              ${(db.accounts.managers || []).map(m => `<div class="p-2 rounded-lg bg-slate-50 border flex justify-between"><span><b>${escHtml(m.id)}</b> (${escHtml(m.showroomId)}) — ${escHtml(m.name)}</span><span class="font-mono text-slate-500">pass: ${escHtml(m.pass)}</span></div>`).join('')}
+            </div>
           </div>
           <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
             <h3 class="text-base font-bold text-slate-900">অ্যাডমিন পাসওয়ার্ড পরিবর্তন ও ক্লাউড সিঙ্ক</h3>
@@ -2856,7 +3211,8 @@
       const enName = (document.getElementById('ns-en-name').value || '').trim() || name;
       if (!id || !name) return toast('শো-রুম আইডি ও নাম দিন!', 'error');
       db.showrooms.push({ id, pass, deptPasses: { sales: '1111', service: '2222', parts: '3333' }, name, enName, subtitle: document.getElementById('ns-sub').value || 'Authorized Showroom', address: document.getElementById('ns-addr').value || '', phone: document.getElementById('ns-phone').value || '', logo: '', fallbackCode: id.slice(0, 2), colorHex: '#2563eb', accentHex: '#1e3a8a', brandTag: id, locked: false });
-      saveDB(); renderApp(); toast('নতুন শো-রুম সফলভাবে যুক্ত হয়েছে!');
+      ensureShowroomManagers();
+      saveDB(); renderApp(); toast('নতুন শো-রুম ও ম্যানেজার অ্যাকাউন্ট যুক্ত হয়েছে!');
     }
 
     function toggleShowroomLock(srId) {
@@ -2879,14 +3235,18 @@
 
     function createStaffAccount() {
       const type = document.getElementById('na-type').value;
+      const showroomId = document.getElementById('na-showroom')?.value || 'AN-02';
       const name = document.getElementById('na-name').value.trim() || 'New User';
       const id = document.getElementById('na-id').value.trim().toUpperCase();
       const pass = document.getElementById('na-pass').value.trim();
       if (!id || !pass) return toast('আইডি ও পাসওয়ার্ড দিন!', 'error');
       if (type === 'owner') db.accounts.owners.push({ id, pass, name });
       else if (type === 'accounts') db.accounts.accounts.push({ id, pass, name });
-      else db.accounts.despatches.push({ id, pass, name });
-      saveDB(); toast('নতুন অ্যাকাউন্ট তৈরি হয়েছে!');
+      else if (type === 'manager') {
+        db.accounts.managers = db.accounts.managers || [];
+        db.accounts.managers.push({ id, pass, name, showroomId });
+      } else db.accounts.despatches.push({ id, pass, name });
+      saveDB(); renderApp(); toast('নতুন অ্যাকাউন্ট তৈরি হয়েছে!');
     }
 
     function updateAdminPass() {
@@ -3196,7 +3556,7 @@
       page.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div><div class="text-xs font-bold uppercase tracking-wider text-blue-700">Bacchu Group • Central Accounts Portal</div><h1 class="text-2xl font-extrabold text-slate-900">একাউন্টস পোর্টাল</h1><p class="text-xs text-slate-500 mt-0.5">রোল: <span class="font-semibold uppercase">${escHtml(role)}</span> • ${flags.isOwner ? 'শুধুমাত্র দেখার অনুমতি (Read-Only)' : 'সম্পূর্ণ এডিট ও সমন্বয় অনুমতি'}</p></div>
-          <div class="flex items-center gap-2"><button onclick="window.accState.open=false; session.activeTab='central'; savePersistentSession(); renderApp();" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold">মূল ERP-এ ফিরুন</button><button onclick="logout()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">লগআউট</button></div>
+          <div class="flex items-center gap-2"><button type="button" onclick="toggleFullscreenMode()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">${isFullscreenActive ? 'Exit Fullscreen' : 'Fullscreen'}</button><button onclick="window.accState.open=false; session.activeTab='central'; savePersistentSession(); renderApp();" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold">মূল ERP-এ ফিরুন</button><button onclick="logout()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">লগআউট</button></div>
         </div>
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-xs text-slate-500">দৈনিক ক্যাশ</div><div class="text-lg font-extrabold text-slate-900 mt-1">৳${dailyCash.toLocaleString()}</div></div>
