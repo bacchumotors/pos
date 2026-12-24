@@ -39,11 +39,11 @@
     }
 
     /* Print Media Rules: Only #print-area renders on A4 */
-    @media print {
-      * {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
+   @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
       #app, #modal-root, #toast-container, .no-print {
         display: none !important;
       }
@@ -154,42 +154,41 @@
     }
 
     // 33 Hidden Revenue Sub-Heads
-    const REVENUE_HEADS = [
-      { code: 1, dept: 'sales', title: 'ক্যাশে নতুন গাড়ির বিক্রয় কমিশন আদায়', isIncome: true },
-      { code: 2, dept: 'sales', title: 'বাকিতে নতুন গাড়ির বিক্রয় কমিশন আদায়', isIncome: true },
-      { code: 3, dept: 'sales', title: 'বাকিতে নতুন বিক্রির গাড়ির মুনফা আদায়', isIncome: true },
-      { code: 4, dept: 'sales', title: 'বাকিতে নতুন গাড়ির অতিরিক্ত মুনফা আদায়', isIncome: true },
-      { code: 5, dept: 'sales', title: 'ক্যাশে রিকন্ডিশন গাড়ির বিক্রির লভ্যাংশ আদায়', isIncome: true },
-      { code: 6, dept: 'sales', title: 'বাকিতে রিকন্ডিশন ও এক্সচেঞ্জকৃত গাড়ির মুনফা আদায়', isIncome: true },
-      { code: 7, dept: 'sales', title: 'বাকিতে রিকন্ডিশন ও এক্সচেঞ্জকৃত গাড়ির অতিরিক্ত মুনফা আদায়', isIncome: true },
-      { code: 8, dept: 'sales', title: 'এক্সচেঞ্জকৃত গাড়ির বিক্রয়ের মাধ্যমে লভ্যাংশ আদায়', isIncome: true },
-      { code: 9, dept: 'sales', title: 'এক্সচেঞ্জ বাবদ কোম্পানি থেকে ইনসেন্টিভ', isIncome: true },
-      { code: 10, dept: 'sales', title: 'বিক্রয় টার্গেট সাপেক্ষে বিশেষ ইনসেন্টিভ', isIncome: true },
-      { code: 11, dept: 'sales', title: 'কাস্টমার চুক্তি ভঙ্গের মাধ্যমে অফার বাবদ আয়', isIncome: true },
-      { code: 12, dept: 'sales', title: 'উৎসব অফার সেলস দেয়ায় কোম্পানীর টার্গেট পূরণ সাপেক্ষে ফেইক সেলস ওয়ালেটে এন্ট্রি হয় যার বিপরীতে প্রতিষ্ঠানের আয়ের খাতে অর্জন হয় । পরবর্তীতে ফেইক সেলস দেখানো গাড়ি বিক্রির মাধ্যমে অফার বাবদ আয়', isIncome: true },
-      { code: 13, dept: 'sales', title: 'স্টককৃত কোম্পানি ঘোষিত বর্ধিত বিক্রয়ের মাধ্যমে অতিরিক্ত ইনসেন্টিভ', isIncome: true },
-      { code: 14, dept: 'sales', title: 'গাড়ি মোডিফাই এর মাধ্যমে বিক্রয়ের মাধ্যমে অতিরিক্ত মুনফা', isIncome: true },
-      { code: 15, dept: 'despatch', title: 'NP', isIncome: true },
-      { code: 16, dept: 'despatch', title: 'Registration', isIncome: true },
-      { code: 17, dept: 'despatch', title: 'Driving License', isIncome: true },
-      { code: 18, dept: 'despatch', title: 'Trussary', isIncome: true },
-      { code: 19, dept: 'despatch', title: 'GD', isIncome: true },
-      { code: 20, dept: 'despatch', title: 'Notary', isIncome: true },
-      { code: 21, dept: 'despatch', title: 'BSP', isIncome: true },
-      { code: 22, dept: 'service', title: 'পেইড সার্ভিস', isIncome: true },
-      { code: 23, dept: 'service', title: 'লেবার চার্জ', isIncome: true },
-      { code: 24, dept: 'service', title: 'কূপন পেইড সার্ভিস', isIncome: true },
-      { code: 25, dept: 'service', title: 'বাইক ওয়াশ', isIncome: true },
-      { code: 26, dept: 'service', title: 'ফ্রী সার্ভিস (আয়ের অন্তর্ভুক্ত নয়)', isIncome: false },
-      { code: 27, dept: 'service', title: 'এক্সচেঞ্জ মবিল', isIncome: true },
-      { code: 28, dept: 'service', title: 'এক্সচেঞ্জ পার্টস', isIncome: true },
-      { code: 29, dept: 'service', title: 'লেদ', isIncome: true },
-      { code: 30, dept: 'parts', title: 'কোম্পানি', isIncome: true },
-      { code: 31, dept: 'parts', title: 'অথোরাইজড', isIncome: true },
-      { code: 32, dept: 'parts', title: 'লোকাল', isIncome: true },
-      { code: 33, dept: 'parts', title: 'পুরাতন/আদিম', isIncome: true }
-    ];
-
+   const REVENUE_HEADS = [
+  { code: 1, dept: 'sales', title: 'ক্যাশে নতুন গাড়ির বিক্রয় কমিশন আদায়', isIncome: true },
+  { code: 2, dept: 'sales', title: 'বাকিতে নতুন গাড়ির বিক্রয় কমিশন আদায়', isIncome: true },
+  { code: 3, dept: 'sales', title: 'বাকিতে নতুন বিক্রির গাড়ির মুনফা আদায়', isIncome: true },
+  { code: 4, dept: 'sales', title: 'বাকিতে নতুন গাড়ির অতিরিক্ত মুনফা আদায়', isIncome: true },
+  { code: 5, dept: 'sales', title: 'ক্যাশে রিকন্ডিশন গাড়ির বিক্রির লভ্যাংশ আদায়', isIncome: true },
+  { code: 6, dept: 'sales', title: 'বাকিতে রিকন্ডিশন ও এক্সচেঞ্জকৃত গাড়ির মুনফা আদায়', isIncome: true },
+  { code: 7, dept: 'sales', title: 'বাকিতে রিকন্ডিশন ও এক্সচেঞ্জকৃত গাড়ির অতিরিক্ত মুনফা আদায়', isIncome: true },
+  { code: 8, dept: 'sales', title: 'এক্সচেঞ্জকৃত গাড়ির বিক্রয়ের মাধ্যমে লভ্যাংশ আদায়', isIncome: true },
+  { code: 9, dept: 'sales', title: 'এক্সচেঞ্জ বাবদ কোম্পানি থেকে ইনসেন্টিভ', isIncome: true },
+  { code: 10, dept: 'sales', title: 'বিক্রয় টার্গেট সাপেক্ষে বিশেষ ইনসেন্টিভ', isIncome: true },
+  { code: 11, dept: 'sales', title: 'কাস্টমার চুক্তি ভঙ্গের মাধ্যমে অফার বাবদ আয়', isIncome: true },
+  { code: 12, dept: 'sales', title: 'উৎসব অফার সেলস দেয়ায় কোম্পানীর টার্গেট পূরণ সাপেক্ষে ফেইক সেলস ওয়ালেটে এন্ট্রি হয় যার বিপরীতে প্রতিষ্ঠানের আয়ের খাতে অর্জন হয় । পরবর্তীতে ফেইক সেলস দেখানো গাড়ি বিক্রির মাধ্যমে অফার বাবদ আয়', isIncome: true },
+  { code: 13, dept: 'sales', title: 'স্টককৃত কোম্পানি ঘোষিত বর্ধিত বিক্রয়ের মাধ্যমে অতিরিক্ত ইনসেন্টিভ', isIncome: true },
+  { code: 14, dept: 'sales', title: 'গাড়ি মোডিফাই এর মাধ্যমে বিক্রয়ের মাধ্যমে অতিরিক্ত মুনফা', isIncome: true },
+  { code: 15, dept: 'despatch', title: 'NP', isIncome: true },
+  { code: 16, dept: 'despatch', title: 'Registration', isIncome: true },
+  { code: 17, dept: 'despatch', title: 'Driving License', isIncome: true },
+  { code: 18, dept: 'despatch', title: 'Trussary', isIncome: true },
+  { code: 19, dept: 'despatch', title: 'GD', isIncome: true },
+  { code: 20, dept: 'despatch', title: 'Notary', isIncome: true },
+  { code: 21, dept: 'despatch', title: 'BSP', isIncome: true },
+  { code: 22, dept: 'service', title: 'পেইড সার্ভিস', isIncome: true },
+  { code: 23, dept: 'service', title: 'লেবার চার্জ', isIncome: true },
+  { code: 24, dept: 'service', title: 'কূপন পেইড সার্ভিস', isIncome: true },
+  { code: 25, dept: 'service', title: 'বাইক ওয়াশ', isIncome: true },
+  { code: 26, dept: 'service', title: 'ফ্রী সার্ভিস (আয়ের অন্তর্ভুক্ত নয়)', isIncome: false },
+  { code: 27, dept: 'service', title: 'এক্সচেঞ্জ মবিল', isIncome: true },
+  { code: 28, dept: 'service', title: 'এক্সচেঞ্জ পার্টস', isIncome: true },
+  { code: 29, dept: 'service', title: 'লেদ', isIncome: true },
+  { code: 30, dept: 'parts', title: 'কোম্পানি', isIncome: true },
+  { code: 31, dept: 'parts', title: 'অথোরাইজড', isIncome: true },
+  { code: 32, dept: 'parts', title: 'লোকাল', isIncome: true },
+  { code: 33, dept: 'parts', title: 'পুরাতন/আদিম', isIncome: true }
+];
     const DEPT_META = {
       sales: { label: 'সেলস ও মার্চেন্ডাইজার ডিপার্টমেন্ট', short: 'সেলস ও মার্চেন্ডাইজার', color: 'blue' },
       service: { label: 'সার্ভিস ডিপার্টমেন্ট', short: 'সার্ভিস', color: 'emerald' },
